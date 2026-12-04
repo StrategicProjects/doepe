@@ -2,68 +2,81 @@
 
 # doepe
 
-Cliente **não oficial** da consulta pública do Diário Oficial do Estado de Pernambuco.
-Devolve as matérias de uma edição já em texto, sem leitura de PDF, e não tem dependências
-além da biblioteca padrão.
+An **unofficial** client for the public search of the Official Gazette of the State of
+Pernambuco, Brazil (*Diário Oficial do Estado de Pernambuco*). It returns the items
+published in an edition as plain text, with no PDF parsing, and has no dependencies
+beyond the standard library.
 
-> **Aviso.** Os dados são da [Companhia Editora de Pernambuco (CEPE)](https://www.cepe.com.br/),
-> responsável pelo [Diário Oficial do Estado](https://diariooficial.cepe.com.br/diariooficialweb/).
-> Este pacote apenas consulta o serviço público do diário; não é oficial, não tem vínculo
-> com a CEPE e não altera nem substitui a publicação original, que é a fonte válida.
+> **Disclaimer.** The data belong to
+> [Companhia Editora de Pernambuco (CEPE)](https://www.cepe.com.br/), publisher of the
+> [Official Gazette of the State](https://diariooficial.cepe.com.br/diariooficialweb/).
+> This package only queries the public service of the gazette; it is not official, it is
+> not affiliated with CEPE and it neither changes nor replaces the original publication,
+> which is the valid source.
 
-A consulta usada é interna do site do diário: não tem contrato nem garantia e pode mudar
-sem aviso.
+The service used is internal to the gazette's website: it has no contract or guarantee
+and may change without notice.
 
-Documentação: <https://strategicprojects.github.io/doepe/python/>. Usa R? Há um pacote com
-o mesmo nome e as mesmas consultas:
-[doepe para R](https://strategicprojects.github.io/doepe/r/).
+Documentation (in Portuguese): <https://strategicprojects.github.io/doepe/python/>.
+Using R? There is a package with the same name and the same queries:
+[doepe for R](https://strategicprojects.github.io/doepe/r/).
 
-## Instalação
+## Installation
 
 ```sh
 pip install doepe
 ```
 
-## Uso
+## Usage
 
 ```python
 import doepe
 
-c = doepe.Cliente()
-materias = c.materias("2026-12-04")          # lista de Materia (edição normal + extra)
+c = doepe.Client()
+items = c.items("2026-12-04")                # list of Item (regular + extra edition)
 
-doepe.filtrar(materias, texto=["condepe", "fidem"])
-doepe.filtrar(materias, categoria="governo do estado")
+doepe.filter_items(items, text=["condepe", "fidem"])
+doepe.filter_items(items, category="governo do estado")
 
-c.existe_edicao("2026-12-04")                # True / False
-c.ultima_edicao()                            # date
-c.url_pdf("2026-12-04")                      # endereço do PDF da edição
+c.edition_exists("2026-12-04")               # True / False
+c.last_edition()                             # date
+c.pdf_url("2026-12-04")                      # address of the edition's PDF
 
-for m in c.materias_periodo("2026-12-01", "2026-12-04"):
+for m in c.items_range("2026-12-01", "2026-12-04"):
     print(m.data, m.categoria, m.titulo)
 ```
 
-Cada `Materia` tem `codigo`, `data`, `diario`, `categoria`, `codigo_categoria`,
-`codigo_categoria_pai`, `titulo`, `subtitulo`, `texto`, `resumo` e `extra`.
-`m.como_dict()` devolve um dicionário, pronto para `pandas.DataFrame`.
+Every public name has a Portuguese alias, so a script can stay in one language:
 
-## O que o pacote cuida
+```python
+c = doepe.Cliente()
+materias = c.materias("2026-12-04")
+doepe.filtrar(materias, texto=["condepe", "fidem"])
+c.existe_edicao("2026-12-04")
+```
 
-- **Ritmo e cota.** Uma requisição a cada 2 segundos. O site limita o número de consultas
-  por janela; quando a cota acaba, o cliente espera o tempo pedido e continua.
-  `Cliente.cota` guarda o saldo.
-- **Cache.** Edições de dias anteriores ficam em disco (`~/.cache/doepe`) e não são
-  pedidas de novo. `Cliente(cache=False)` desliga; `limpar_cache()` apaga.
-- **Formato.** Se o site mudar a resposta, o erro `FormatoInesperado` diz isso em vez de
-  devolver dados errados.
-- **Mensagens.** Pelo `logging` padrão, registrador `"doepe"`.
+Each `Item` has `codigo`, `data`, `diario`, `categoria`, `codigo_categoria`,
+`codigo_categoria_pai`, `titulo`, `subtitulo`, `texto`, `resumo` and `extra`. Field names
+follow the source and are in Portuguese. `m.as_dict()` returns a dictionary, ready for
+`pandas.DataFrame`.
 
-## Limites conhecidos
+## What the package takes care of
 
-- A versão eletrônica começa em 2019.
-- Tabelas chegam achatadas no texto.
-- Só o diário `1` (Diário Oficial do Estado) foi conferido.
-- As matérias trazem nomes de pessoas; o uso desses dados é responsabilidade de quem os
-  trata.
+- **Pacing and quota.** One request every 2 seconds. The site limits the number of
+  queries per time window; when the quota runs out, the client waits for the time
+  requested and carries on. `Client.quota` holds the balance.
+- **Cache.** Editions of past days are stored on disk (`~/.cache/doepe`) and are not
+  requested again. `Client(cache=False)` turns it off; `clear_cache()` removes it.
+- **Format.** If the site changes its response, `UnexpectedFormat` says so instead of
+  returning wrong data.
+- **Messages.** Through the standard `logging` module, logger `"doepe"`.
 
-Licença MIT.
+## Known limits
+
+- The electronic version starts in 2019.
+- Tables arrive flattened into the text.
+- Only gazette `1` (Official Gazette of the State) was checked.
+- The items carry names of people; the use of these data is the responsibility of
+  whoever processes them.
+
+MIT licence.

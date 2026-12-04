@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "doepe"
 version = "0.1.0"
-description = "Cliente não oficial da consulta pública do Diário Oficial do Estado de Pernambuco"
+description = "Unofficial client for the public search of the Official Gazette of the State of Pernambuco, Brazil"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -18,7 +18,7 @@ authors = [
     { name = "Diogo Bezerra", email = "diogo.bezerra@ufpe.br" },
     { name = "Júlia Nascimento Barreto", email = "juliabarreto@gd.seplag.pe.gov.br" },
 ]
-keywords = ["diário oficial", "pernambuco", "cepe", "dados abertos", "governo"]
+keywords = ["official gazette", "diário oficial", "pernambuco", "brazil", "cepe", "open government"]
 dependencies = []
 classifiers = [
   "Development Status :: 4 - Beta",

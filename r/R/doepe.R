@@ -1,463 +1,334 @@
-# Cliente da API pública do Diário Oficial do Estado de Pernambuco.
-# Endereços e formatos de parâmetro ficam em inst/api.json (cópia de
-# spec/api.json, a fonte única compartilhada com o pacote Python).
+# Client for the public search of the Official Gazette of the State of Pernambuco.
+# Addresses and parameter formats live in inst/api.json (a copy of spec/api.json,
+# the single source shared with the Python package).
 
-.estado <- new.env(parent = emptyenv())
-.estado$cota <- list()
+.state <- new.env(parent = emptyenv())
+.state$quota <- list()
 
 doe_spec <- function() {
-  if (is.null(.estado$spec)) {
-    arq <- system.file("api.json", package = "doepe", mustWork = TRUE)
-    .estado$spec <- jsonlite::fromJSON(arq, simplifyVector = FALSE)
+  if (is.null(.state$spec)) {
+    file <- system.file("api.json", package = "doepe", mustWork = TRUE)
+    .state$spec <- jsonlite::fromJSON(file, simplifyVector = FALSE)
   }
-  .estado$spec
+  .state$spec
 }
 
-parar <- function(classe, msg) {
-  cli::cli_abort("{msg}", class = c(classe, "doepe_erro"), call = NULL)
+abort_doepe <- function(class, msg) {
+  cli::cli_abort("{msg}", class = c(class, "doepe_error"), call = NULL)
 }
 
-# Mensagens ao usuário passam pelo cli; options(doepe.quiet = TRUE) as silencia.
-informar <- function(msg, tipo = c("info", "aviso")) {
+# User-facing messages go through cli; options(doepe.quiet = TRUE) silences them.
+inform_doepe <- function(msg, type = c("info", "warning")) {
   if (isTRUE(getOption("doepe.quiet", FALSE))) return(invisible())
-  tipo <- match.arg(tipo)
-  if (tipo == "aviso") cli::cli_alert_warning("{msg}") else cli::cli_alert_info("{msg}")
+  type <- match.arg(type)
+  if (type == "warning") cli::cli_alert_warning("{msg}") else cli::cli_alert_info("{msg}")
 }
 
-# Guarda a cota informada pelo site (cabeçalhos x-ratelimit-*) e avisa quando está no fim.
-registrar_cota <- function(resp, url) {
-  num <- function(nome) {
-    v <- suppressWarnings(as.integer(httr2::resp_header(resp, nome)))
+# Stores the quota announced by the site (x-ratelimit-* headers), per endpoint,
+# and warns once when it is about to run out.
+record_quota <- function(resp, url) {
+  num <- function(name) {
+    v <- suppressWarnings(as.integer(httr2::resp_header(resp, name)))
     if (length(v) == 1 && !is.na(v)) v else NA_integer_
   }
-  limite <- num("x-ratelimit-limit")
-  restante <- num("x-ratelimit-remaining")
-  if (is.na(limite) && is.na(restante)) return(invisible())
-  chave <- basename(sub("\\?.*$", "", url))
-  anterior <- .estado$cota[[chave]]$restante
-  .estado$cota[[chave]] <- list(limite = limite, restante = restante, em = Sys.time())
-  if (!is.na(restante) && restante > 0 && restante <= 10 &&
-      (is.null(anterior) || is.na(anterior) || anterior > 10)) {
-    informar(paste0("restam ", restante, " requisi\u00e7\u00f5es na cota do site para ", chave), "aviso")
+  limit <- num("x-ratelimit-limit")
+  remaining <- num("x-ratelimit-remaining")
+  if (is.na(limit) && is.na(remaining)) return(invisible())
+  key <- basename(sub("\\?.*$", "", url))
+  previous <- .state$quota[[key]]$remaining
+  .state$quota[[key]] <- list(limit = limit, remaining = remaining, at = Sys.time())
+  if (!is.na(remaining) && remaining > 0 && remaining <= 10 &&
+      (is.null(previous) || is.na(previous) || previous > 10)) {
+    inform_doepe(paste0(remaining, " requests left in the site quota for ", key), "warning")
   }
   invisible()
 }
 
-como_data <- function(x) {
+as_date <- function(x) {
   if (inherits(x, "POSIXt")) return(as.Date(x))
   if (inherits(x, "Date")) return(x)
   x <- as.character(x)
   for (f in c("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y")) {
     d <- as.Date(x, format = f)
-    # as.Date aceita "04-12-2026" como ano 4; exige ano plausível
+    # as.Date() reads "04-12-2026" as year 4 under %Y-%m-%d; require a plausible year
     if (!is.na(d) && as.integer(format(d, "%Y")) >= 1900) return(d)
   }
-  parar("doepe_data", paste0("data n\u00e3o reconhecida: ", x, " (use AAAA-MM-DD ou DD/MM/AAAA)"))
+  abort_doepe("doepe_date", paste0("unrecognised date: ", x, " (use YYYY-MM-DD or DD/MM/YYYY)"))
 }
 
-codificar <- function(tipo, data, diario) {
-  switch(tipo,
-    data_tracos = format(data, "%d-%m-%Y"),
-    data_barras = format(data, "%d/%m/%Y"),
-    diario_base64 = jsonlite::base64_enc(charToRaw(as.character(diario))),
-    diario_numero = as.character(diario),
-    parar("doepe_formato", paste("tipo de par\u00e2metro desconhecido no api.json:", tipo))
+encode_param <- function(type, date, gazette) {
+  switch(type,
+    data_tracos = format(date, "%d-%m-%Y"),
+    data_barras = format(date, "%d/%m/%Y"),
+    diario_base64 = jsonlite::base64_enc(charToRaw(as.character(gazette))),
+    diario_numero = as.character(gazette),
+    abort_doepe("doepe_format", paste("unknown parameter type in api.json:", type))
   )
 }
 
 user_agent <- function() {
-  getOption("doepe.user_agent", "doepe-r/0.1.0 (cliente nao oficial; pesquisa)")
+  getOption("doepe.user_agent", "doepe-r/0.1.0 (unofficial client; research)")
 }
 
-# Resposta que vale repetir: 5xx, ou 429 cuja espera pedida cabe no teto de
-# options(doepe.espera_maxima), 1800 s. Também registra a cota de cada tentativa.
-eh_transitorio <- function(resp) {
-  registrar_cota(resp, httr2::resp_url(resp))
+# A response worth retrying: 5xx, or a 429 whose requested wait fits under
+# options(doepe.max_wait), 1800 s. Also records the quota of every attempt.
+is_transient <- function(resp) {
+  record_quota(resp, httr2::resp_url(resp))
   status <- httr2::resp_status(resp)
   if (status == 429) {
-    return(espera_429(resp) <= getOption("doepe.espera_maxima", 1800))
+    return(wait_429(resp) <= getOption("doepe.max_wait", 1800))
   }
   status >= 500
 }
 
-# Espera pedida pelo site no 429 (Retry-After) ou options(doepe.espera_limite), 60 s.
-espera_429 <- function(resp) {
-  espera <- suppressWarnings(as.numeric(httr2::resp_header(resp, "Retry-After")))
-  if (length(espera) != 1 || is.na(espera)) getOption("doepe.espera_limite", 60) else espera
+# Wait requested by the site on a 429 (Retry-After) or options(doepe.retry_wait), 60 s.
+wait_429 <- function(resp) {
+  wait <- suppressWarnings(as.numeric(httr2::resp_header(resp, "Retry-After")))
+  if (length(wait) != 1 || is.na(wait)) getOption("doepe.retry_wait", 60) else wait
 }
 
-# Tempo até a próxima tentativa: no 429, o que o site pede; nos 5xx, NA (usa o backoff).
-espera_apos <- function(resp) {
+# Time until the next attempt: on 429, what the site asks; on 5xx, NA (use the backoff).
+wait_after <- function(resp) {
   if (httr2::resp_status(resp) != 429) return(NA)
-  espera <- espera_429(resp)
-  if (espera >= 5) {
-    informar(paste0("cota de requisi\u00e7\u00f5es do site esgotada; aguardando ", round(espera), " s"), "aviso")
+  wait <- wait_429(resp)
+  if (wait >= 5) {
+    inform_doepe(paste0("site request quota exhausted; waiting ", round(wait), " s"), "warning")
   }
-  espera
+  wait
 }
 
-# Faz a requisição com httr2: req_throttle() dá o ritmo (options(doepe.intervalo), 2 s)
-# e req_retry() repete 5xx e 429 até 3 vezes. 403 não é repetido.
-requisitar <- function(url, params = list()) {
+# Performs the request with httr2: req_throttle() paces it (options(doepe.interval), 2 s)
+# and req_retry() repeats 5xx and 429 up to 3 times. A 403 is never retried.
+perform <- function(url, params = list()) {
   req <- httr2::request(url)
   if (length(params)) req <- httr2::req_url_query(req, !!!params)
   req <- httr2::req_user_agent(req, user_agent())
   req <- httr2::req_timeout(req, 60)
   req <- httr2::req_error(req, is_error = function(resp) FALSE)
-  intervalo <- getOption("doepe.intervalo", 2)
-  if (intervalo > 0) req <- httr2::req_throttle(req, capacity = 1, fill_time_s = intervalo)
+  interval <- getOption("doepe.interval", 2)
+  if (interval > 0) req <- httr2::req_throttle(req, capacity = 1, fill_time_s = interval)
   req <- httr2::req_retry(
     req,
     max_tries = 3,
-    is_transient = eh_transitorio,
-    after = espera_apos,
-    backoff = function(tentativa) 2^tentativa
+    is_transient = is_transient,
+    after = wait_after,
+    backoff = function(attempt) 2^attempt
   )
-  # O httr2 anuncia cada espera (ritmo e repetição); doepe.quiet silencia isso também.
+  # httr2 announces every wait (pacing and retry); doepe.quiet silences that too.
   resp <- if (isTRUE(getOption("doepe.quiet", FALSE))) {
     suppressMessages(httr2::req_perform(req))
   } else {
     httr2::req_perform(req)
   }
   status <- httr2::resp_status(resp)
-  registrar_cota(resp, url)
+  record_quota(resp, url)
   if (status == 429) {
-    parar("doepe_limite", paste0(
-      "o site respondeu 429 (cota de requisi\u00e7\u00f5es esgotada) em ", url,
-      ". Espere antes de tentar de novo."
+    abort_doepe("doepe_rate_limit", paste0(
+      "the site answered 429 (request quota exhausted) at ", url,
+      ". Wait before trying again."
     ))
   }
   if (status == 403) {
-    parar("doepe_bloqueado", paste0(
-      "o site recusou a requisi\u00e7\u00e3o (403) em ", url,
-      ". N\u00e3o insista: reduza o ritmo ou pare."
+    abort_doepe("doepe_blocked", paste0(
+      "the site refused the request (403) at ", url,
+      ". Do not insist: slow down or stop."
     ))
   }
-  if (status >= 400) parar("doepe_http", paste0("HTTP ", status, " em ", url))
+  if (status >= 400) abort_doepe("doepe_http", paste0("HTTP ", status, " at ", url))
   resp
 }
 
-consultar <- function(nome, data = NULL, diario = 1) {
+query <- function(name, date = NULL, gazette = 1) {
   spec <- doe_spec()
-  ep <- spec$endpoints[[nome]]
-  params <- lapply(ep$params, codificar, data = data, diario = diario)
-  resp <- requisitar(paste0(spec$base_api, ep$caminho), params)
-  texto <- httr2::resp_body_string(resp, encoding = "UTF-8")
-  validar(nome, ep, texto)
+  ep <- spec$endpoints[[name]]
+  params <- lapply(ep$params, encode_param, date = date, gazette = gazette)
+  resp <- perform(paste0(spec$base_api, ep$caminho), params)
+  validate(name, ep, httr2::resp_body_string(resp, encoding = "UTF-8"))
 }
 
-validar <- function(nome, ep, texto) {
-  dado <- tryCatch(
-    jsonlite::fromJSON(texto, simplifyVector = FALSE),
-    error = function(e) parar("doepe_formato", paste0(nome, ": resposta n\u00e3o \u00e9 JSON"))
+validate <- function(name, ep, text) {
+  value <- tryCatch(
+    jsonlite::fromJSON(text, simplifyVector = FALSE),
+    error = function(e) abort_doepe("doepe_format", paste0(name, ": the response is not JSON"))
   )
   if (ep$resposta == "lista") {
-    if (!is.list(dado) || !is.null(names(dado))) {
-      parar("doepe_formato", paste0(nome, ": esperava lista"))
+    if (!is.list(value) || !is.null(names(value))) {
+      abort_doepe("doepe_format", paste0(name, ": expected a list"))
     }
-    for (item in dado) {
-      falta <- setdiff(unlist(ep$campos), names(item))
-      if (length(falta)) {
-        parar("doepe_formato", paste0(nome, ": item sem os campos ", toString(falta)))
+    for (item in value) {
+      missing <- setdiff(unlist(ep$campos), names(item))
+      if (length(missing)) {
+        abort_doepe("doepe_format", paste0(name, ": item without the fields ", toString(missing)))
       }
     }
   } else if (ep$resposta == "logico") {
-    if (!is.logical(dado) || length(dado) != 1) {
-      parar("doepe_formato", paste0(nome, ": esperava true/false"))
+    if (!is.logical(value) || length(value) != 1) {
+      abort_doepe("doepe_format", paste0(name, ": expected true/false"))
     }
   } else if (ep$resposta == "data_barras") {
-    d <- if (is.character(dado)) as.Date(dado, format = "%d/%m/%Y") else NA
-    if (is.na(d)) parar("doepe_formato", paste0(nome, ": esperava data"))
-    dado <- d
+    d <- if (is.character(value)) as.Date(value, format = "%d/%m/%Y") else NA
+    if (is.na(d)) abort_doepe("doepe_format", paste0(name, ": expected a date"))
+    value <- d
   }
-  dado
+  value
 }
 
-campo <- function(lista, nome, vazio) {
-  vapply(lista, function(m) {
-    v <- m[[nome]]
-    if (is.null(v) || identical(v, "")) vazio else methods::as(v, class(vazio))
-  }, vazio)
+field <- function(items, name, empty) {
+  vapply(items, function(m) {
+    v <- m[[name]]
+    if (is.null(v) || identical(v, "")) empty else methods::as(v, class(empty))
+  }, empty)
 }
 
-tabela_materias <- function(bruto, extra = FALSE) {
+items_table <- function(raw, extra = FALSE) {
   tibble::tibble(
-    codigo = campo(bruto, "codigo", NA_integer_),
-    data = as.Date(campo(bruto, "dataPublicacao", NA_character_)),
-    diario = campo(bruto, "codigoDiario", NA_integer_),
-    categoria = campo(bruto, "nomeCategoria", NA_character_),
-    codigo_categoria = campo(bruto, "codigoCategoria", NA_integer_),
-    codigo_categoria_pai = campo(bruto, "codigoCategoriaPai", NA_integer_),
-    titulo = campo(bruto, "titulo", NA_character_),
-    subtitulo = campo(bruto, "subtitulo", NA_character_),
-    texto = campo(bruto, "texto", NA_character_),
-    resumo = campo(bruto, "resumo", NA_character_),
-    extra = rep(extra, length(bruto))
+    codigo = field(raw, "codigo", NA_integer_),
+    data = as.Date(field(raw, "dataPublicacao", NA_character_)),
+    diario = field(raw, "codigoDiario", NA_integer_),
+    categoria = field(raw, "nomeCategoria", NA_character_),
+    codigo_categoria = field(raw, "codigoCategoria", NA_integer_),
+    codigo_categoria_pai = field(raw, "codigoCategoriaPai", NA_integer_),
+    titulo = field(raw, "titulo", NA_character_),
+    subtitulo = field(raw, "subtitulo", NA_character_),
+    texto = field(raw, "texto", NA_character_),
+    resumo = field(raw, "resumo", NA_character_),
+    extra = rep(extra, length(raw))
   )
 }
 
-dir_cache <- function() {
+cache_path <- function() {
   op <- getOption("doepe.cache")
   if (isFALSE(op)) return(NULL)
   if (is.character(op)) op else tools::R_user_dir("doepe", "cache")
 }
 
-#' Pasta e limpeza do cache
-#'
-#' Edições de dias anteriores a hoje são guardadas em disco para não gastar a
-#' cota do site duas vezes. `doe_cache_dir()` diz onde; `doe_cache_limpar()`
-#' apaga os arquivos guardados.
-#'
-#' A pasta padrão é a de cache do usuário para o pacote
-#' (`tools::R_user_dir("doepe", "cache")`). `options(doepe.cache = "caminho")`
-#' troca a pasta e `options(doepe.cache = FALSE)` desliga o cache.
-#'
-#' @param antes_de Se informada, apaga só as edições anteriores a essa data.
-#' @return `doe_cache_dir()` devolve o caminho da pasta (ou `NULL` com o cache
-#'   desligado). `doe_cache_limpar()` devolve, de forma invisível, o número de
-#'   arquivos apagados.
-#' @examples
-#' doe_cache_dir()
-#' @examplesIf interactive()
-#' doe_cache_limpar(antes_de = "2026-01-01")
-#' @export
-doe_cache_dir <- function() {
-  dir_cache()
-}
-
-#' @rdname doe_cache_dir
-#' @export
-doe_cache_limpar <- function(antes_de = NULL) {
-  pasta <- dir_cache()
-  if (is.null(pasta) || !dir.exists(pasta)) return(invisible(0L))
-  arquivos <- list.files(pasta, pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}E?[.]json$",
-                         recursive = TRUE, full.names = TRUE)
-  if (!is.null(antes_de)) {
-    dias <- as.Date(substr(basename(arquivos), 1, 10))
-    arquivos <- arquivos[dias < como_data(antes_de)]
-  }
-  apagados <- sum(file.remove(arquivos))
-  informar(paste0(apagados, " arquivo(s) apagado(s) do cache"))
-  invisible(apagados)
-}
-
-#' Matérias publicadas num dia
-#'
-#' Devolve as matérias publicadas na data, em texto. Dia sem edição devolve
-#' uma tabela com zero linhas.
-#'
-#' Edições de dias anteriores a hoje ficam em cache no disco
-#' (`options(doepe.cache = FALSE)` desliga; um caminho troca a pasta).
-#' Avisos e barras de progresso usam o pacote cli;
-#' `options(doepe.quiet = TRUE)` os silencia.
-#' O ritmo padrão é de uma requisição a cada 2 segundos
-#' (`options(doepe.intervalo = )`). O site permite 50 requisições de matérias
-#' por janela (veja [doe_cota()]) e, esgotadas, responde 429 mandando esperar
-#' (vimos 15 minutos); o pacote
-#' espera e continua, até o teto de `options(doepe.espera_maxima = 1800)`.
-#'
-#' @param data Data da edição: `Date` ou texto `"AAAA-MM-DD"` / `"DD/MM/AAAA"`.
-#' @param diario Código do diário (1 = Diário Oficial do Estado). Veja [doe_diarios()].
-#' @param edicao `"todas"` (padrão) traz a edição normal e a extra, se houver;
-#'   `"normal"` ou `"extra"` trazem só uma. `"todas"` custa duas requisições
-#'   por dia ainda não guardado em cache.
-#' @return Um `tibble` com `codigo`, `data`, `diario`, `categoria`,
-#'   `codigo_categoria`, `codigo_categoria_pai`, `titulo`, `subtitulo`,
-#'   `texto`, `resumo` e `extra` (de qual consulta a matéria veio).
-#' @examplesIf interactive()
-#' m <- doe_materias("2026-12-04")
-#' doe_filtrar(m, texto = "condepe")
-#' @export
-doe_materias <- function(data, diario = 1, edicao = c("todas", "normal", "extra")) {
-  edicao <- match.arg(edicao)
-  dia <- como_data(data)
-  partes <- list()
-  if (edicao != "extra") partes$normal <- uma_edicao(dia, diario, extra = FALSE)
-  if (edicao != "normal") {
-    e <- uma_edicao(dia, diario, extra = TRUE)
-    # A consulta normal pode trazer matérias da extra (com texto); a consulta
-    # extra as repete sem texto. Fica a primeira de cada código.
-    if (!is.null(partes$normal)) e <- e[!e$codigo %in% partes$normal$codigo, , drop = FALSE]
-    partes$extra <- e
-  }
-  do.call(rbind, unname(partes))
-}
-
-uma_edicao <- function(dia, diario, extra) {
-  nome <- if (extra) "materias_extra" else "materias"
+one_edition <- function(day, gazette, extra) {
+  name <- if (extra) "materias_extra" else "materias"
   spec <- doe_spec()
-  ep <- spec$endpoints[[nome]]
-  arquivo <- NULL
-  pasta <- dir_cache()
-  if (!is.null(pasta) && dia < Sys.Date()) {
-    arquivo <- file.path(pasta, diario, paste0(format(dia), if (extra) "E", ".json"))
-    if (file.exists(arquivo)) {
-      texto <- paste(readLines(arquivo, encoding = "UTF-8", warn = FALSE), collapse = "\n")
-      return(tabela_materias(validar(nome, ep, texto), extra))
+  ep <- spec$endpoints[[name]]
+  file <- NULL
+  dir <- cache_path()
+  if (!is.null(dir) && day < Sys.Date()) {
+    file <- file.path(dir, gazette, paste0(format(day), if (extra) "E", ".json"))
+    if (file.exists(file)) {
+      text <- paste(readLines(file, encoding = "UTF-8", warn = FALSE), collapse = "\n")
+      return(items_table(validate(name, ep, text), extra))
     }
   }
-  params <- lapply(ep$params, codificar, data = dia, diario = diario)
-  resp <- requisitar(paste0(spec$base_api, ep$caminho), params)
-  bruto <- validar(nome, ep, httr2::resp_body_string(resp, encoding = "UTF-8"))
-  # a consulta extra traz o PDF embutido no campo "file"; não vai para o cache
-  bruto <- lapply(bruto, function(m) m[names(m) != "file"])
-  if (!is.null(arquivo)) {
-    dir.create(dirname(arquivo), recursive = TRUE, showWarnings = FALSE)
-    tmp <- paste0(arquivo, ".tmp")
-    writeLines(enc2utf8(as.character(jsonlite::toJSON(bruto, auto_unbox = TRUE))), tmp, useBytes = TRUE)
-    file.rename(tmp, arquivo)
+  params <- lapply(ep$params, encode_param, date = day, gazette = gazette)
+  resp <- perform(paste0(spec$base_api, ep$caminho), params)
+  raw <- validate(name, ep, httr2::resp_body_string(resp, encoding = "UTF-8"))
+  # the extra query embeds the PDF in the "file" field; it does not go to the cache
+  raw <- lapply(raw, function(m) m[names(m) != "file"])
+  if (!is.null(file)) {
+    dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
+    tmp <- paste0(file, ".tmp")
+    writeLines(enc2utf8(as.character(jsonlite::toJSON(raw, auto_unbox = TRUE))), tmp, useBytes = TRUE)
+    file.rename(tmp, file)
   }
-  tabela_materias(bruto, extra)
+  items_table(raw, extra)
 }
 
-#' Matérias de um período
+# Portuguese values of the alias argument `edicao`, mapped to `edition`.
+edition_from_pt <- function(edicao) {
+  edicao <- match.arg(edicao, c("todas", "normal", "extra"))
+  c(todas = "all", normal = "regular", extra = "extra")[[edicao]]
+}
+
+#' Items published on a day
 #'
-#' Consulta as edições de todos os dias entre duas datas (inclusive).
+#' Returns the items ("matérias") published in the gazette on a date, as
+#' plain text. A day without an edition returns a tibble with zero rows.
 #'
-#' @param inicio,fim Datas, como em [doe_materias()].
-#' @inheritParams doe_materias
-#' @return Um `tibble` como o de [doe_materias()].
+#' Editions of days before today are cached on disk (see [doe_cache_dir()]).
+#' Requests are paced at one every 2 seconds (`options(doepe.interval = )`).
+#' The site reports a balance of 50 for item queries per time window, and each
+#' query was seen to spend 2 of it, so about 25 queries (see [doe_quota()]); when
+#' the quota runs out it answers 429 and asks for a wait (15 minutes was
+#' observed). The package waits and carries on, up to
+#' `options(doepe.max_wait = 1800)` seconds per wait. Warnings and progress
+#' bars use the cli package; `options(doepe.quiet = TRUE)` silences them.
+#'
+#' `doe_materias()` is a Portuguese alias with Portuguese argument names.
+#'
+#' @param date Date of the edition: a `Date`, or text as `"YYYY-MM-DD"` or
+#'   `"DD/MM/YYYY"`.
+#' @param gazette Code of the gazette (1 = Official Gazette of the State).
+#'   See [doe_gazettes()].
+#' @param edition `"all"` (default) returns the regular and the extra edition,
+#'   without repeating items; `"regular"` or `"extra"` return only one.
+#'   `"all"` costs two requests per day not yet cached.
+#' @param data,diario,edicao Arguments of the Portuguese alias: the same as
+#'   `date`, `gazette` and `edition` (with values `"todas"`, `"normal"` and
+#'   `"extra"`).
+#' @return A tibble with one row per item and the columns `codigo`, `data`,
+#'   `diario`, `categoria`, `codigo_categoria`, `codigo_categoria_pai`,
+#'   `titulo`, `subtitulo`, `texto`, `resumo` and `extra` (which query the
+#'   item came from). Column names follow the source and are in Portuguese.
 #' @examplesIf interactive()
-#' doe_materias_periodo("2026-12-01", "2026-12-04", edicao = "normal")
+#' items <- doe_items("2026-12-04")
+#' doe_filter(items, text = "condepe")
+#' @export
+doe_items <- function(date, gazette = 1, edition = c("all", "regular", "extra")) {
+  edition <- match.arg(edition)
+  day <- as_date(date)
+  parts <- list()
+  if (edition != "extra") parts$regular <- one_edition(day, gazette, extra = FALSE)
+  if (edition != "regular") {
+    e <- one_edition(day, gazette, extra = TRUE)
+    # The regular query may already bring the items of the extra edition (with
+    # text); the extra query repeats them without text. Keep the first of each code.
+    if (!is.null(parts$regular)) e <- e[!e$codigo %in% parts$regular$codigo, , drop = FALSE]
+    parts$extra <- e
+  }
+  do.call(rbind, unname(parts))
+}
+
+#' @rdname doe_items
+#' @export
+doe_materias <- function(data, diario = 1, edicao = c("todas", "normal", "extra")) {
+  doe_items(data, diario, edition_from_pt(edicao))
+}
+
+#' Items of a date range
+#'
+#' Queries the editions of every day between two dates (inclusive), with a
+#' progress bar. Days already cached cost no request.
+#'
+#' `doe_materias_periodo()` is a Portuguese alias with Portuguese argument
+#' names.
+#'
+#' @param start,end Dates, as in [doe_items()].
+#' @inheritParams doe_items
+#' @param inicio,fim Arguments of the Portuguese alias: the same as `start`
+#'   and `end`.
+#' @param diario,edicao Arguments of the Portuguese alias: the same as
+#'   `gazette` and `edition`.
+#' @return A tibble like the one returned by [doe_items()].
+#' @examplesIf interactive()
+#' doe_items_range("2026-12-01", "2026-12-04", edition = "regular")
+#' @export
+doe_items_range <- function(start, end, gazette = 1, edition = c("all", "regular", "extra")) {
+  edition <- match.arg(edition)
+  days <- seq(as_date(start), as_date(end), by = "day")
+  parts <- vector("list", length(days))
+  quiet <- isTRUE(getOption("doepe.quiet", FALSE))
+  if (!quiet) cli::cli_progress_bar("Downloading editions", total = length(days))
+  for (i in seq_along(days)) {
+    parts[[i]] <- doe_items(days[i], gazette, edition)
+    if (!quiet) cli::cli_progress_update()
+  }
+  if (!quiet) cli::cli_progress_done()
+  do.call(rbind, parts)
+}
+
+#' @rdname doe_items_range
 #' @export
 doe_materias_periodo <- function(inicio, fim, diario = 1, edicao = c("todas", "normal", "extra")) {
-  edicao <- match.arg(edicao)
-  dias <- seq(como_data(inicio), como_data(fim), by = "day")
-  partes <- vector("list", length(dias))
-  quieto <- isTRUE(getOption("doepe.quiet", FALSE))
-  if (!quieto) cli::cli_progress_bar("Baixando edi\u00e7\u00f5es", total = length(dias))
-  for (i in seq_along(dias)) {
-    partes[[i]] <- doe_materias(dias[i], diario, edicao)
-    if (!quieto) cli::cli_progress_update()
-  }
-  if (!quieto) cli::cli_progress_done()
-  do.call(rbind, partes)
+  doe_items_range(inicio, fim, diario, edition_from_pt(edicao))
 }
 
-#' Categorias (órgãos) de um diário
-#'
-#' @inheritParams doe_materias
-#' @return Um `tibble` com `id`, `nome`, `id_pai`, `nome_pai` e `ativo`.
-#' @examplesIf interactive()
-#' doe_categorias()
-#' @export
-doe_categorias <- function(diario = 1) {
-  bruto <- consultar("categorias", diario = diario)
-  tibble::tibble(
-    id = campo(bruto, "id", NA_integer_),
-    nome = campo(bruto, "nome", NA_character_),
-    id_pai = campo(bruto, "idPai", NA_integer_),
-    nome_pai = campo(bruto, "nomePai", NA_character_),
-    ativo = campo(bruto, "ativo", NA)
-  )
-}
-
-#' Cota de requisições informada pelo site
-#'
-#' O site permite um número limitado de requisições por janela, com uma cota
-#' separada para cada endereço (vimos 50 para as matérias e 100 para as
-#' demais consultas), e informa o saldo nos cabeçalhos da resposta. Esta
-#' função devolve o último saldo visto nesta sessão, sem fazer requisição.
-#'
-#' @return Um `tibble` com `endereco`, `limite`, `restante` e `em` (quando foi
-#'   visto); zero linhas se o site ainda não informou.
-#' @examples
-#' doe_cota()
-#' @export
-doe_cota <- function() {
-  cota <- .estado$cota
-  tibble::tibble(
-    endereco = as.character(names(cota)),
-    limite = vapply(cota, function(x) x$limite, integer(1), USE.NAMES = FALSE),
-    restante = vapply(cota, function(x) x$restante, integer(1), USE.NAMES = FALSE),
-    em = as.POSIXct(vapply(cota, function(x) as.numeric(x$em), numeric(1), USE.NAMES = FALSE))
-  )
-}
-
-#' Há edição na data?
-#'
-#' @inheritParams doe_materias
-#' @param extra Se `TRUE`, pergunta pela edição extra.
-#' @return `TRUE` ou `FALSE`.
-#' @examplesIf interactive()
-#' doe_existe_edicao("2026-12-04")
-#' doe_existe_edicao("2026-11-15", extra = TRUE)
-#' @export
-doe_existe_edicao <- function(data, diario = 1, extra = FALSE) {
-  consultar(if (extra) "existe_extra" else "existe_edicao", como_data(data), diario)
-}
-
-#' Data da última edição publicada
-#'
-#' @inheritParams doe_materias
-#' @return Um `Date`.
-#' @examplesIf interactive()
-#' doe_ultima_edicao()
-#' @export
-doe_ultima_edicao <- function(diario = 1) {
-  consultar("ultima_edicao", diario = diario)
-}
-
-#' Diários hospedados no sistema
-#'
-#' @return Um `tibble` com `codigo` e `nome`.
-#' @examplesIf interactive()
-#' doe_diarios()
-#' @export
-doe_diarios <- function() {
-  bruto <- consultar("diarios")
-  tibble::tibble(
-    codigo = campo(bruto, "codigo", NA_integer_),
-    nome = campo(bruto, "nomeFantasia", NA_character_)
-  )
-}
-
-url_arquivo <- function(tipo, data, diario, extra) {
-  spec <- doe_spec()
-  caminho <- spec$arquivos[[tipo]]
-  caminho <- gsub("{diario}", diario, caminho, fixed = TRUE)
-  caminho <- gsub("{data_iso}", format(como_data(data)), caminho, fixed = TRUE)
-  caminho <- gsub("{sufixo_extra}", if (extra) spec$sufixo_extra else "", caminho, fixed = TRUE)
-  paste0(spec$base_arquivos, "/", caminho)
-}
-
-#' Endereço do PDF e da capa de uma edição
-#'
-#' @inheritParams doe_materias
-#' @param extra Se `TRUE`, endereço da edição extra.
-#' @return Um endereço (texto).
-#' @examples
-#' doe_url_pdf("2026-12-04")
-#' doe_url_capa("2026-12-04")
-#' @export
-doe_url_pdf <- function(data, diario = 1, extra = FALSE) {
-  url_arquivo("pdf", data, diario, extra)
-}
-
-#' @rdname doe_url_pdf
-#' @export
-doe_url_capa <- function(data, diario = 1, extra = FALSE) {
-  url_arquivo("capa", data, diario, extra)
-}
-
-#' Baixa o PDF da edição completa
-#'
-#' @inheritParams doe_materias
-#' @inheritParams doe_url_pdf
-#' @param destino Pasta ou nome do arquivo onde gravar o PDF.
-#' @return O caminho do arquivo gravado, de forma invisível.
-#' @examplesIf interactive()
-#' doe_baixar_pdf("2026-12-04", tempdir())
-#' @export
-doe_baixar_pdf <- function(data, destino, diario = 1, extra = FALSE) {
-  url <- doe_url_pdf(data, diario, extra)
-  if (dir.exists(destino)) destino <- file.path(destino, basename(url))
-  resp <- requisitar(url)
-  writeBin(httr2::resp_body_raw(resp), destino)
-  invisible(destino)
-}
-
-normalizar <- function(x) {
+normalise <- function(x) {
   x[is.na(x)] <- ""
   tolower(chartr(
     "\u00e1\u00e0\u00e2\u00e3\u00e4\u00e9\u00e8\u00ea\u00eb\u00ed\u00ec\u00ee\u00ef\u00f3\u00f2\u00f4\u00f5\u00f6\u00fa\u00f9\u00fb\u00fc\u00e7\u00c1\u00c0\u00c2\u00c3\u00c4\u00c9\u00c8\u00ca\u00cb\u00cd\u00cc\u00ce\u00cf\u00d3\u00d2\u00d4\u00d5\u00d6\u00da\u00d9\u00db\u00dc\u00c7",
@@ -466,32 +337,288 @@ normalizar <- function(x) {
   ))
 }
 
-#' Filtra matérias por termo e por categoria
+#' Filter items by term and by category
 #'
-#' A comparação ignora maiúsculas e acentos. Com vários termos, basta um casar.
+#' Matching ignores case and accents. With several terms, one match is enough.
 #'
-#' @param materias Tabela devolvida por [doe_materias()].
-#' @param texto Um ou mais termos procurados no título e no texto.
-#' @param categoria Trecho do nome da categoria (por exemplo `"fazenda"`).
-#' @return As linhas de `materias` que casam.
+#' `doe_filtrar()` is a Portuguese alias with Portuguese argument names.
+#'
+#' @param items A tibble returned by [doe_items()].
+#' @param text One or more terms searched in the title and in the text.
+#' @param category Part of the category name (for example `"fazenda"`).
+#' @param materias,texto,categoria Arguments of the Portuguese alias: the same
+#'   as `items`, `text` and `category`.
+#' @return The rows of `items` that match.
 #' @examples
-#' m <- data.frame(
+#' items <- data.frame(
 #'   titulo = c("Portaria", NA),
 #'   texto = c("Designar servidor da Agência CONDEPE/FIDEM", "Aviso de licitação"),
 #'   categoria = c("Secretarias de Estado > Planejamento", "Licitações e Contratos > UPE")
 #' )
-#' doe_filtrar(m, texto = "condepe")
-#' doe_filtrar(m, categoria = "licitacoes")
+#' doe_filter(items, text = "condepe")
+#' doe_filter(items, category = "licitacoes")
+#' @export
+doe_filter <- function(items, text = NULL, category = NULL) {
+  keep <- rep(TRUE, nrow(items))
+  if (!is.null(category)) {
+    keep <- keep & grepl(normalise(category), normalise(items$categoria), fixed = TRUE)
+  }
+  if (length(text)) {
+    body <- paste(normalise(items$titulo), normalise(items$texto), sep = "\n")
+    found <- Reduce(`|`, lapply(normalise(text), grepl, x = body, fixed = TRUE))
+    keep <- keep & found
+  }
+  items[keep, , drop = FALSE]
+}
+
+#' @rdname doe_filter
 #' @export
 doe_filtrar <- function(materias, texto = NULL, categoria = NULL) {
-  fica <- rep(TRUE, nrow(materias))
-  if (!is.null(categoria)) {
-    fica <- fica & grepl(normalizar(categoria), normalizar(materias$categoria), fixed = TRUE)
+  doe_filter(materias, texto, categoria)
+}
+
+#' Is there an edition on the date?
+#'
+#' `doe_existe_edicao()` is a Portuguese alias with Portuguese argument names.
+#'
+#' @inheritParams doe_items
+#' @param extra If `TRUE`, asks about the extra edition.
+#' @param data,diario Arguments of the Portuguese alias: the same as `date`
+#'   and `gazette`.
+#' @return `TRUE` or `FALSE`.
+#' @examplesIf interactive()
+#' doe_edition_exists("2026-12-04")
+#' doe_edition_exists("2026-11-15", extra = TRUE)
+#' @export
+doe_edition_exists <- function(date, gazette = 1, extra = FALSE) {
+  query(if (extra) "existe_extra" else "existe_edicao", as_date(date), gazette)
+}
+
+#' @rdname doe_edition_exists
+#' @export
+doe_existe_edicao <- function(data, diario = 1, extra = FALSE) {
+  doe_edition_exists(data, diario, extra)
+}
+
+#' Date of the last published edition
+#'
+#' `doe_ultima_edicao()` is a Portuguese alias.
+#'
+#' @inheritParams doe_items
+#' @param diario Argument of the Portuguese alias: the same as `gazette`.
+#' @return A `Date`.
+#' @examplesIf interactive()
+#' doe_last_edition()
+#' @export
+doe_last_edition <- function(gazette = 1) {
+  query("ultima_edicao", gazette = gazette)
+}
+
+#' @rdname doe_last_edition
+#' @export
+doe_ultima_edicao <- function(diario = 1) {
+  doe_last_edition(diario)
+}
+
+#' Categories (government bodies) of a gazette
+#'
+#' `doe_categorias()` is a Portuguese alias.
+#'
+#' @inheritParams doe_items
+#' @param diario Argument of the Portuguese alias: the same as `gazette`.
+#' @return A tibble with `id`, `nome`, `id_pai`, `nome_pai` and `ativo`.
+#' @examplesIf interactive()
+#' doe_categories()
+#' @export
+doe_categories <- function(gazette = 1) {
+  raw <- query("categorias", gazette = gazette)
+  tibble::tibble(
+    id = field(raw, "id", NA_integer_),
+    nome = field(raw, "nome", NA_character_),
+    id_pai = field(raw, "idPai", NA_integer_),
+    nome_pai = field(raw, "nomePai", NA_character_),
+    ativo = field(raw, "ativo", NA)
+  )
+}
+
+#' @rdname doe_categories
+#' @export
+doe_categorias <- function(diario = 1) {
+  doe_categories(diario)
+}
+
+#' Gazettes hosted by the system
+#'
+#' `doe_diarios()` is a Portuguese alias.
+#'
+#' @return A tibble with `codigo` and `nome`.
+#' @examplesIf interactive()
+#' doe_gazettes()
+#' @export
+doe_gazettes <- function() {
+  raw <- query("diarios")
+  tibble::tibble(
+    codigo = field(raw, "codigo", NA_integer_),
+    nome = field(raw, "nomeFantasia", NA_character_)
+  )
+}
+
+#' @rdname doe_gazettes
+#' @export
+doe_diarios <- function() {
+  doe_gazettes()
+}
+
+file_url <- function(type, date, gazette, extra) {
+  spec <- doe_spec()
+  path <- spec$arquivos[[type]]
+  path <- gsub("{diario}", gazette, path, fixed = TRUE)
+  path <- gsub("{data_iso}", format(as_date(date)), path, fixed = TRUE)
+  path <- gsub("{sufixo_extra}", if (extra) spec$sufixo_extra else "", path, fixed = TRUE)
+  paste0(spec$base_arquivos, "/", path)
+}
+
+#' Address of the PDF and of the cover of an edition
+#'
+#' These functions only build the address; they make no request.
+#' `doe_url_pdf()` and `doe_url_capa()` are Portuguese aliases with Portuguese
+#' argument names.
+#'
+#' @inheritParams doe_items
+#' @param extra If `TRUE`, the address of the extra edition.
+#' @param data,diario Arguments of the Portuguese alias: the same as `date`
+#'   and `gazette`.
+#' @return An address (a string).
+#' @examples
+#' doe_pdf_url("2026-12-04")
+#' doe_cover_url("2026-12-04")
+#' @export
+doe_pdf_url <- function(date, gazette = 1, extra = FALSE) {
+  file_url("pdf", date, gazette, extra)
+}
+
+#' @rdname doe_pdf_url
+#' @export
+doe_cover_url <- function(date, gazette = 1, extra = FALSE) {
+  file_url("capa", date, gazette, extra)
+}
+
+#' @rdname doe_pdf_url
+#' @export
+doe_url_pdf <- function(data, diario = 1, extra = FALSE) {
+  doe_pdf_url(data, diario, extra)
+}
+
+#' @rdname doe_pdf_url
+#' @export
+doe_url_capa <- function(data, diario = 1, extra = FALSE) {
+  doe_cover_url(data, diario, extra)
+}
+
+#' Download the PDF of the full edition
+#'
+#' `doe_baixar_pdf()` is a Portuguese alias with Portuguese argument names.
+#'
+#' @inheritParams doe_items
+#' @inheritParams doe_pdf_url
+#' @param dest Directory or file name where the PDF is written.
+#' @param destino Argument of the Portuguese alias: the same as `dest`.
+#' @param data,diario Arguments of the Portuguese alias: the same as `date`
+#'   and `gazette`.
+#' @return The path of the file written, invisibly.
+#' @examplesIf interactive()
+#' doe_download_pdf("2026-12-04", tempdir())
+#' @export
+doe_download_pdf <- function(date, dest, gazette = 1, extra = FALSE) {
+  url <- doe_pdf_url(date, gazette, extra)
+  if (dir.exists(dest)) dest <- file.path(dest, basename(url))
+  resp <- perform(url)
+  writeBin(httr2::resp_body_raw(resp), dest)
+  invisible(dest)
+}
+
+#' @rdname doe_download_pdf
+#' @export
+doe_baixar_pdf <- function(data, destino, diario = 1, extra = FALSE) {
+  doe_download_pdf(data, destino, diario, extra)
+}
+
+#' Request quota announced by the site
+#'
+#' The site allows a limited number of requests per time window, with a
+#' separate quota for each address (a balance of 50 for items and 100 for the
+#' other queries was observed, each query spending 2), and reports the balance
+#' in the response headers.
+#' This function returns the last balance seen in the session, without
+#' making a request.
+#'
+#' `doe_cota()` is a Portuguese alias.
+#'
+#' @return A tibble with `endpoint`, `limit`, `remaining` and `at` (when it
+#'   was seen); zero rows if the site has not reported it yet.
+#' @examples
+#' doe_quota()
+#' @export
+doe_quota <- function() {
+  quota <- .state$quota
+  tibble::tibble(
+    endpoint = as.character(names(quota)),
+    limit = vapply(quota, function(x) x$limit, integer(1), USE.NAMES = FALSE),
+    remaining = vapply(quota, function(x) x$remaining, integer(1), USE.NAMES = FALSE),
+    at = as.POSIXct(vapply(quota, function(x) as.numeric(x$at), numeric(1), USE.NAMES = FALSE))
+  )
+}
+
+#' @rdname doe_quota
+#' @export
+doe_cota <- function() {
+  doe_quota()
+}
+
+#' Cache directory and clean-up
+#'
+#' Editions of days before today are stored on disk so that the site quota
+#' is not spent twice. `doe_cache_dir()` tells where; `doe_cache_clear()`
+#' removes the stored files.
+#'
+#' The default directory is the user cache directory of the package
+#' (`tools::R_user_dir("doepe", "cache")`). `options(doepe.cache = "path")`
+#' changes it and `options(doepe.cache = FALSE)` turns the cache off.
+#'
+#' `doe_limpar_cache()` is a Portuguese alias with a Portuguese argument name.
+#'
+#' @param before If given, removes only the editions before this date.
+#' @param antes_de Argument of the Portuguese alias: the same as `before`.
+#' @return `doe_cache_dir()` returns the path of the directory (or `NULL`
+#'   when the cache is off). `doe_cache_clear()` returns, invisibly, the
+#'   number of files removed.
+#' @examples
+#' doe_cache_dir()
+#' @examplesIf interactive()
+#' doe_cache_clear(before = "2026-01-01")
+#' @export
+doe_cache_dir <- function() {
+  cache_path()
+}
+
+#' @rdname doe_cache_dir
+#' @export
+doe_cache_clear <- function(before = NULL) {
+  dir <- cache_path()
+  if (is.null(dir) || !dir.exists(dir)) return(invisible(0L))
+  files <- list.files(dir, pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}E?[.]json$",
+                      recursive = TRUE, full.names = TRUE)
+  if (!is.null(before)) {
+    days <- as.Date(substr(basename(files), 1, 10))
+    files <- files[days < as_date(before)]
   }
-  if (length(texto)) {
-    corpo <- paste(normalizar(materias$titulo), normalizar(materias$texto), sep = "\n")
-    achou <- Reduce(`|`, lapply(normalizar(texto), grepl, x = corpo, fixed = TRUE))
-    fica <- fica & achou
-  }
-  materias[fica, , drop = FALSE]
+  removed <- sum(file.remove(files))
+  inform_doepe(paste0(removed, " file(s) removed from the cache"))
+  invisible(removed)
+}
+
+#' @rdname doe_cache_dir
+#' @export
+doe_limpar_cache <- function(antes_de = NULL) {
+  doe_cache_clear(antes_de)
 }

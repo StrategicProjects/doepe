@@ -1,6 +1,6 @@
 url: https://strategicprojects.github.io/doepe/r/
 
-lang: pt
+lang: en
 
 template:
   bootstrap: 5
@@ -9,10 +9,10 @@ template:
     border-radius: 0.5rem
 
 home:
-  title: "doepe: Diário Oficial de Pernambuco em R"
+  title: "doepe: the Official Gazette of Pernambuco in R"
   description: >
-    Cliente não oficial da consulta pública do Diário Oficial do Estado de
-    Pernambuco: matérias em texto, com ritmo, cota e cache.
+    Unofficial client for the public search of the Official Gazette of the
+    State of Pernambuco, Brazil: items as text, with pacing, quota and cache.
 
 navbar:
   structure:
@@ -24,32 +24,33 @@ navbar:
       href: https://strategicprojects.github.io/doepe/python/
 
 articles:
-  - title: Vinhetas
+  - title: Vinhetas (em português)
     navbar: ~
     contents:
       - cota-e-cache
       - monitoramento
 
 reference:
-  - title: Matérias
+  - title: Items
+    desc: Matérias de uma edição. Cada função tem um apelido em português.
     contents:
-      - doe_materias
-      - doe_materias_periodo
-      - doe_filtrar
-  - title: Edições, categorias e diários
+      - doe_items
+      - doe_items_range
+      - doe_filter
+  - title: Editions, categories and gazettes
     contents:
-      - doe_existe_edicao
-      - doe_ultima_edicao
-      - doe_categorias
-      - doe_diarios
-  - title: PDF e capa
+      - doe_edition_exists
+      - doe_last_edition
+      - doe_categories
+      - doe_gazettes
+  - title: PDF and cover
     contents:
-      - doe_url_pdf
-      - doe_baixar_pdf
-  - title: Cota e cache
+      - doe_pdf_url
+      - doe_download_pdf
+  - title: Quota and cache
     contents:
-      - doe_cota
+      - doe_quota
       - doe_cache_dir
-  - title: Pacote
+  - title: Package
     contents:
       - doepe-package

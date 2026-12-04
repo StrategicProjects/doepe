@@ -28,6 +28,9 @@ materias = doepe.Cliente().materias("2026-12-04")
 doepe.filtrar(materias, texto=["condepe", "fidem"])
 ```
 
+Os nomes do pacote são em inglês (`Client().items(...)`), e cada um tem um apelido em
+português, usado nestas páginas. Veja a tabela em [Primeiros passos](uso.md).
+
 ## O que o pacote cuida
 
 - **Ritmo e cota.** Uma requisição a cada 2 segundos; quando a cota do site acaba, o

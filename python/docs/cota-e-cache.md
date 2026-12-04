@@ -19,13 +19,14 @@ O site permite um número limitado de requisições por janela de tempo, com uma
 separada para cada tipo de consulta, e informa o saldo em cada resposta. Nos testes de
 dezembro de 2026 os limites eram:
 
-| Consulta | Limite por janela |
-|---|---|
-| matérias (`materias()`) | 50 |
-| existência de edição (`existe_edicao()`) | 100 |
-| última edição (`ultima_edicao()`) | 100 |
+| Consulta | Saldo por janela | Consultas possíveis |
+|---|---|---|
+| matérias (`materias()`) | 50 | 25 |
+| existência de edição (`existe_edicao()`) | 100 | 50 |
+| última edição (`ultima_edicao()`) | 100 | 50 |
 
-O tamanho da janela não é informado. Quando a cota acaba, o site pede uma espera; a que
+Cada consulta descontou 2 do saldo nas medições que fizemos, por isso o número de
+consultas possíveis é a metade do saldo. O tamanho da janela não é informado. Quando a cota acaba, o site pede uma espera; a que
 observamos foi de 15 minutos.
 
 `Cliente.cota` guarda o último saldo visto, por endereço consultado:
@@ -34,7 +35,7 @@ observamos foi de 15 minutos.
 c = doepe.Cliente()
 c.existe_edicao("2026-12-04")
 c.cota
-# {'existeDiarioHome': {'limite': 100, 'restante': 98, 'em': datetime(...)}}
+# {'existeDiarioHome': {'limit': 100, 'remaining': 98, 'at': datetime(...)}}
 ```
 
 O cliente avisa (no `logging`) quando restam 10 requisições ou menos. Ao esgotar, ele
@@ -42,6 +43,9 @@ espera o tempo pedido pelo site e continua sozinho. Só há erro (`LimiteExcedid
 espera pedida passar do teto ou depois de três tentativas.
 
 ## Parâmetros do cliente
+
+Os nomes abaixo são os de `Cliente`; em `Client` eles são `interval`, `max_wait`,
+`retry_wait`, `retries` (os demais são iguais).
 
 | Parâmetro | Padrão | Efeito |
 |---|---|---|
@@ -76,7 +80,7 @@ c.limpar_cache()                         # apaga tudo
 
 ## Cargas históricas
 
-Com 50 consultas de matérias por janela, uma carga de vários anos leva dias, não horas. O
+Com cerca de 25 consultas de matérias por janela, uma carga de vários anos leva dias, não horas. O
 caminho é pedir o período e deixar o cliente trabalhar: ele pausa quando a cota acaba,
 retoma sozinho e não repete o que já está em cache. Se o processo for interrompido, basta
 rodar de novo.

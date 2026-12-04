@@ -1,12 +1,12 @@
 # doepe 0.1.0
 
-* Primeira versão.
-* `doe_materias()` e `doe_materias_periodo()`: matérias de um dia ou de um
-  período, da edição normal e da extra.
-* `doe_filtrar()`: filtro por termo e por categoria, sem distinguir acentos e
-  maiúsculas.
-* `doe_existe_edicao()`, `doe_ultima_edicao()`, `doe_categorias()` e
-  `doe_diarios()`.
-* `doe_url_pdf()`, `doe_url_capa()` e `doe_baixar_pdf()`.
-* Ritmo entre requisições, espera automática quando a cota do site acaba
-  (`doe_cota()`) e cache em disco (`doe_cache_dir()`, `doe_cache_limpar()`).
+* First release.
+* `doe_items()` and `doe_items_range()`: items of a day or of a date range,
+  from the regular and the extra edition.
+* `doe_filter()`: filter by term and by category, ignoring case and accents.
+* `doe_edition_exists()`, `doe_last_edition()`, `doe_categories()` and
+  `doe_gazettes()`.
+* `doe_pdf_url()`, `doe_cover_url()` and `doe_download_pdf()`.
+* Paced requests, automatic wait when the site quota runs out (`doe_quota()`)
+  and a disk cache (`doe_cache_dir()`, `doe_cache_clear()`).
+* A Portuguese alias for every function (`doe_materias()`, `doe_filtrar()`...).

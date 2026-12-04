@@ -1,19 +1,28 @@
 # Referência
 
-::: doepe.Cliente
+A referência é gerada a partir do código e está em inglês. Cada nome tem um apelido em
+português, listado em [Primeiros passos](uso.md).
 
-::: doepe.Materia
+::: doepe.Client
+
+::: doepe.Cliente
+    options:
+      members: false
+
+::: doepe.Item
+
+::: doepe.filter_items
 
 ::: doepe.filtrar
 
-## Erros
+## Errors
 
-::: doepe.ErroDoepe
+::: doepe.DoepeError
 
-::: doepe.ErroHTTP
+::: doepe.HTTPError
 
-::: doepe.Bloqueado
+::: doepe.Blocked
 
-::: doepe.LimiteExcedido
+::: doepe.RateLimited
 
-::: doepe.FormatoInesperado
+::: doepe.UnexpectedFormat

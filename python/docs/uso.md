@@ -105,3 +105,29 @@ c.baixar_pdf("2026-12-04", "/tmp")
 - Tabelas chegam achatadas no texto.
 - As matérias trazem nomes de pessoas. São atos públicos, mas quem montar uma base
   consultável por pessoa responde pela finalidade desse uso.
+
+## Nomes em inglês e apelidos em português
+
+O pacote tem nomes em inglês e um apelido em português para cada um. Estas páginas usam
+os apelidos; a [referência](referencia.md) descreve os nomes em inglês. Os campos de cada
+matéria (`categoria`, `titulo`, `texto`...) seguem a fonte e ficam em português.
+
+| Inglês | Português |
+|---|---|
+| `Client` | `Cliente` |
+| `Client.items()` | `Cliente.materias()` |
+| `Client.items_range()` | `Cliente.materias_periodo()` |
+| `filter_items()` | `filtrar()` |
+| `edition_exists()` | `existe_edicao()` |
+| `last_edition()` | `ultima_edicao()` |
+| `categories()` | `categorias()` |
+| `gazettes()` | `diarios()` |
+| `pdf_url()`, `cover_url()` | `url_pdf()`, `url_capa()` |
+| `download_pdf()` | `baixar_pdf()` |
+| `quota` | `cota` |
+| `clear_cache()` | `limpar_cache()` |
+| `Item`, `Item.as_dict()` | `Materia`, `Materia.como_dict()` |
+| `RateLimited`, `Blocked`, `UnexpectedFormat` | `LimiteExcedido`, `Bloqueado`, `FormatoInesperado` |
+
+Os argumentos acompanham a língua: `Client().items(date, gazette, edition="regular")` e
+`Cliente().materias(data, diario, edicao="normal")`.

@@ -15,21 +15,27 @@ edição já em texto, sem leitura de PDF.
 A API usada é interna do site: não tem contrato nem garantia e pode mudar ou ser fechada
 sem aviso.
 
+Os nomes das funções são em inglês, e cada uma tem um apelido em português; as colunas dos
+dados seguem a fonte e ficam em português.
+
 ## Python
 
 ```python
 import doepe
 
-c = doepe.Cliente()
-materias = c.materias("2026-12-04")            # lista de Materia (edição normal + extra)
-doepe.filtrar(materias, texto=["condepe", "fidem"])
-doepe.filtrar(materias, categoria="governo do estado")
+c = doepe.Client()
+items = c.items("2026-12-04")                  # lista de Item (edição normal + extra)
+doepe.filter_items(items, text=["condepe", "fidem"])
+doepe.filter_items(items, category="governo do estado")
 
-c.existe_edicao("2026-12-04")                  # True / False
-c.ultima_edicao()                              # date
-c.url_pdf("2026-12-04")                        # endereço do PDF da edição
-for m in c.materias_periodo("2026-12-01", "2026-12-04"):
-    ...
+c.edition_exists("2026-12-04")                 # True / False
+c.last_edition()                               # date
+c.pdf_url("2026-12-04")                        # endereço do PDF da edição
+
+# os mesmos, pelos apelidos em português
+c = doepe.Cliente()
+materias = c.materias("2026-12-04")
+doepe.filtrar(materias, texto=["condepe", "fidem"])
 ```
 
 Sem dependências além da biblioteca padrão. Instalação: `pip install doepe` (depois de publicado) ou `pip install ./python`.
@@ -40,14 +46,17 @@ Documentação: <https://strategicprojects.github.io/doepe/python/>.
 ```r
 library(doepe)
 
-m <- doe_materias("2026-12-04")                # tibble (edição normal + extra)
-doe_filtrar(m, texto = c("condepe", "fidem"))
-doe_filtrar(m, categoria = "governo do estado")
+items <- doe_items("2026-12-04")               # tibble (edição normal + extra)
+doe_filter(items, text = c("condepe", "fidem"))
+doe_filter(items, category = "governo do estado")
 
-doe_existe_edicao("2026-12-04")
-doe_ultima_edicao()
-doe_url_pdf("2026-12-04")
-doe_materias_periodo("2026-12-01", "2026-12-04")
+doe_edition_exists("2026-12-04")
+doe_last_edition()
+doe_pdf_url("2026-12-04")
+
+# os mesmos, pelos apelidos em português
+materias <- doe_materias("2026-12-04")
+doe_filtrar(materias, texto = c("condepe", "fidem"))
 ```
 
 Instalação: `remotes::install_github("StrategicProjects/doepe", subdir = "r")`.
@@ -55,24 +64,25 @@ Documentação: <https://strategicprojects.github.io/doepe/r/>.
 
 ## Comportamento comum
 
-- **Ritmo:** uma requisição a cada 2 segundos (`Cliente(intervalo=)` /
-  `options(doepe.intervalo=)`).
+- **Ritmo:** uma requisição a cada 2 segundos (`Client(interval=)` /
+  `options(doepe.interval=)`).
 - **Cota do site:** cada endereço tem a sua cota por janela, informada nos cabeçalhos
-  `x-ratelimit-*`: vimos 50 para a consulta de matérias e 100 para as demais. Esgotada, o
+  `x-ratelimit-*`: vimos saldo de 50 para a consulta de matérias e de 100 para as demais, e cada consulta
+  descontou 2 (cerca de 25 e 50 consultas por janela). Esgotada, o
   site responde 429 e manda esperar (vimos 15 minutos). O cliente espera o tempo pedido e
-  continua, até 3 vezes e até o teto de 30 minutos por espera (`espera_maxima` /
-  `options(doepe.espera_maxima=)`); acima disso, dá erro. O saldo fica em `Cliente.cota` /
-  `doe_cota()`. Uma carga histórica longa leva dias: planeje em lotes e conte com o cache.
+  continua, até 3 vezes e até o teto de 30 minutos por espera (`max_wait` /
+  `options(doepe.max_wait=)`); acima disso, dá erro. O saldo fica em `Client.quota` /
+  `doe_quota()`. Uma carga histórica longa leva dias: planeje em lotes e conte com o cache.
 - **Requisições no R:** tudo pelo `httr2`: `req_throttle()` dá o ritmo e `req_retry()`
   repete 5xx e 429.
 - **Mensagens:** no R saem pelo pacote cli (`options(doepe.quiet = TRUE)` silencia); no
   Python, pelo `logging` padrão, registrador `"doepe"`
   (`logging.basicConfig(level=logging.INFO)` para vê-las).
 - **Edições:** por padrão vêm a edição normal e a extra do dia, sem repetir matéria; a
-  coluna/campo `extra` diz de qual consulta veio. `edicao="normal"` ou `"extra"` traz só
+  coluna/campo `extra` diz de qual consulta veio. `edition="regular"` ou `"extra"` traz só
   uma e custa uma requisição em vez de duas.
 - **Cache em disco:** edições de dias anteriores a hoje são guardadas e não são pedidas de
-  novo (`Cliente(cache=False)` / `options(doepe.cache = FALSE)` desliga).
+  novo (`Client(cache=False)` / `options(doepe.cache = FALSE)` desliga).
 - **Bloqueio (403):** vira erro próprio e não é repetido. Não tente contornar.
 - **Formato inesperado:** se a resposta não tiver os campos esperados, o erro diz isso em
   vez de devolver dados errados.

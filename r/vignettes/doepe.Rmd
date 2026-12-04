@@ -21,6 +21,10 @@ consulta pode mudar sem aviso.
 > Este pacote apenas consulta o serviço público do diário; não é oficial, não tem vínculo
 > com a CEPE e não altera nem substitui a publicação original, que é a fonte válida.
 
+As funções do pacote têm nomes em inglês e um apelido em português para cada
+uma. As vinhetas usam os apelidos; a tabela no fim desta página mostra a
+correspondência. Os nomes das colunas seguem a fonte e ficam em português.
+
 Os exemplos desta vinheta não são executados na construção do pacote, porque
 dependem da rede e gastam a cota de requisições do site.
 
@@ -123,3 +127,22 @@ doe_baixar_pdf("2026-12-04", tempdir())
 - Tabelas chegam achatadas no texto.
 - As matérias trazem nomes de pessoas. São atos públicos, mas quem montar uma
   base consultável por pessoa responde pela finalidade desse uso.
+
+## Nomes em inglês e apelidos em português
+
+| Inglês | Português |
+|---|---|
+| `doe_items()` | `doe_materias()` |
+| `doe_items_range()` | `doe_materias_periodo()` |
+| `doe_filter()` | `doe_filtrar()` |
+| `doe_edition_exists()` | `doe_existe_edicao()` |
+| `doe_last_edition()` | `doe_ultima_edicao()` |
+| `doe_categories()` | `doe_categorias()` |
+| `doe_gazettes()` | `doe_diarios()` |
+| `doe_pdf_url()`, `doe_cover_url()` | `doe_url_pdf()`, `doe_url_capa()` |
+| `doe_download_pdf()` | `doe_baixar_pdf()` |
+| `doe_quota()` | `doe_cota()` |
+| `doe_cache_clear()` | `doe_limpar_cache()` |
+
+Os argumentos acompanham a língua da função: `doe_items(date, gazette, edition
+= "regular")` e `doe_materias(data, diario, edicao = "normal")`.

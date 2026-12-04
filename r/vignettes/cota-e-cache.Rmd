@@ -37,13 +37,14 @@ O site permite um número limitado de requisições por janela de tempo, com uma
 cota separada para cada tipo de consulta, e informa o saldo em cada resposta.
 Nos testes de dezembro de 2026 os limites eram:
 
-| Consulta | Limite por janela |
-|---|---|
-| matérias (`doe_materias()`) | 50 |
-| existência de edição (`doe_existe_edicao()`) | 100 |
-| última edição (`doe_ultima_edicao()`) | 100 |
+| Consulta | Saldo por janela | Consultas possíveis |
+|---|---|---|
+| matérias (`doe_materias()`) | 50 | 25 |
+| existência de edição (`doe_existe_edicao()`) | 100 | 50 |
+| última edição (`doe_ultima_edicao()`) | 100 | 50 |
 
-O tamanho da janela não é informado. Quando a cota acaba, o site pede uma
+Cada consulta descontou 2 do saldo nas medições que fizemos, por isso o número de
+consultas possíveis é a metade do saldo. O tamanho da janela não é informado. Quando a cota acaba, o site pede uma
 espera; a que observamos foi de 15 minutos.
 
 `doe_cota()` mostra o último saldo visto na sessão, sem fazer requisição:
@@ -55,21 +56,21 @@ doe_cota()
 
 O pacote avisa quando restam 10 requisições ou menos. Ao esgotar, ele espera
 o tempo pedido pelo site e continua sozinho. Só há erro (classe
-`doepe_limite`) se a espera pedida passar do teto ou depois de três
+`doepe_rate_limit`) se a espera pedida passar do teto ou depois de três
 tentativas.
 
 ## Opções
 
 | Opção | Padrão | Efeito |
 |---|---|---|
-| `doepe.intervalo` | `2` | segundos entre requisições |
-| `doepe.espera_maxima` | `1800` | maior espera aceita, em segundos, quando a cota acaba |
-| `doepe.espera_limite` | `60` | espera usada quando o site não diz quanto esperar |
+| `doepe.interval` | `2` | segundos entre requisições |
+| `doepe.max_wait` | `1800` | maior espera aceita, em segundos, quando a cota acaba |
+| `doepe.retry_wait` | `60` | espera usada quando o site não diz quanto esperar |
 | `doepe.cache` | pasta do usuário | `FALSE` desliga; um caminho troca a pasta |
 | `doepe.quiet` | `FALSE` | `TRUE` silencia avisos e barras de progresso |
 
 ```{r}
-options(doepe.intervalo = 5, doepe.quiet = TRUE)
+options(doepe.interval = 5, doepe.quiet = TRUE)
 ```
 
 ## O cache
@@ -79,19 +80,19 @@ receber matérias. Cada edição vira um arquivo JSON pequeno.
 
 ```{r}
 doe_cache_dir()
-doe_cache_limpar(antes_de = "2026-01-01")   # apaga as edições anteriores a 2026
-doe_cache_limpar()                          # apaga tudo
+doe_limpar_cache(antes_de = "2026-01-01")   # apaga as edições anteriores a 2026
+doe_limpar_cache()                          # apaga tudo
 ```
 
 ## Cargas históricas
 
-Com 50 consultas de matérias por janela, uma carga de vários anos leva dias,
+Com cerca de 25 consultas de matérias por janela, uma carga de vários anos leva dias,
 não horas. O caminho é pedir o período e deixar o pacote trabalhar: ele pausa
 quando a cota acaba, retoma sozinho e não repete o que já está em cache. Se a
 sessão for interrompida, basta rodar de novo.
 
 ```{r}
-options(doepe.espera_maxima = 3600)
+options(doepe.max_wait = 3600)
 ano <- doe_materias_periodo("2025-01-01", "2025-12-31", edicao = "normal")
 ```
 
@@ -105,18 +106,18 @@ Os erros têm classe própria, para uso com `tryCatch()`:
 
 | Classe | Quando |
 |---|---|
-| `doepe_limite` | cota esgotada e espera acima do teto |
-| `doepe_bloqueado` | o site recusou a requisição (403); não é repetida |
-| `doepe_formato` | a resposta não tem o formato esperado |
+| `doepe_rate_limit` | cota esgotada e espera acima do teto |
+| `doepe_blocked` | o site recusou a requisição (403); não é repetida |
+| `doepe_format` | a resposta não tem o formato esperado |
 | `doepe_http` | outro erro HTTP |
-| `doepe_data` | data não reconhecida |
+| `doepe_date` | data não reconhecida |
 
-Todos herdam de `doepe_erro`.
+Todos herdam de `doepe_error`.
 
 ```{r}
 tryCatch(
   doe_materias("2026-12-04"),
-  doepe_limite = function(e) message("cota esgotada; tente mais tarde")
+  doepe_rate_limit = function(e) message("cota esgotada; tente mais tarde")
 )
 ```
 

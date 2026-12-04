@@ -1,59 +1,77 @@
 # doepe <img src="man/figures/logo.svg" align="right" height="139" alt="" />
 
-Cliente **não oficial** da consulta pública do Diário Oficial do Estado de
-Pernambuco. Devolve as matérias de uma edição já em texto, sem leitura de PDF.
+An **unofficial** client for the public search of the Official Gazette of the
+State of Pernambuco, Brazil (*Diário Oficial do Estado de Pernambuco*). It
+returns the items published in an edition as plain text, with no PDF parsing.
 
-> **Aviso.** Os dados são da [Companhia Editora de Pernambuco (CEPE)](https://www.cepe.com.br/),
-> responsável pelo [Diário Oficial do Estado](https://diariooficial.cepe.com.br/diariooficialweb/).
-> Este pacote apenas consulta o serviço público do diário; não é oficial, não tem vínculo
-> com a CEPE e não altera nem substitui a publicação original, que é a fonte válida.
+> **Disclaimer.** The data belong to
+> [Companhia Editora de Pernambuco (CEPE)](https://www.cepe.com.br/), publisher
+> of the [Official Gazette of the State](https://diariooficial.cepe.com.br/diariooficialweb/).
+> This package only queries the public service of the gazette; it is not
+> official, it is not affiliated with CEPE and it neither changes nor replaces
+> the original publication, which is the valid source.
 
-A consulta usada é interna do site do diário: não tem contrato nem garantia e
-pode mudar sem aviso.
+The service used is internal to the gazette's website: it has no contract or
+guarantee and may change without notice.
 
-> Usa Python? Há um pacote com o mesmo nome e as mesmas consultas:
-> [documentação do doepe para Python](https://strategicprojects.github.io/doepe/python/).
+> Em português: toda função tem um apelido em português (`doe_materias()`,
+> `doe_filtrar()`...), e as vinhetas estão em português.
+> Using Python? There is a package with the same name and the same queries:
+> [doepe for Python](https://strategicprojects.github.io/doepe/python/).
 
-## Instalação
+## Installation
 
 ```r
 # install.packages("remotes")
 remotes::install_github("StrategicProjects/doepe", subdir = "r")
 ```
 
-## Uso
+## Usage
 
 ```r
 library(doepe)
 
-m <- doe_materias("2026-12-04")            # tibble, uma linha por matéria
-doe_filtrar(m, texto = c("condepe", "fidem"))
-doe_filtrar(m, categoria = "governo do estado")
+items <- doe_items("2026-12-04")           # a tibble, one row per item
+doe_filter(items, text = c("condepe", "fidem"))
+doe_filter(items, category = "governo do estado")
 
-doe_existe_edicao("2026-12-04")
-doe_ultima_edicao()
-doe_materias_periodo("2026-12-01", "2026-12-04")
-doe_url_pdf("2026-12-04")
+doe_edition_exists("2026-12-04")
+doe_last_edition()
+doe_items_range("2026-12-01", "2026-12-04")
+doe_pdf_url("2026-12-04")
 ```
 
-## O que o pacote cuida
+The same, with the Portuguese aliases:
 
-- **Ritmo e cota.** Uma requisição a cada 2 segundos. O site limita o número
-  de consultas por janela; quando a cota acaba, o pacote espera o tempo pedido
-  e continua. `doe_cota()` mostra o saldo.
-- **Cache.** Edições de dias anteriores ficam em disco e não são pedidas de novo.
-- **Formato.** Se o site mudar a resposta, o erro diz isso em vez de devolver
-  dados errados.
-- **Mensagens.** Avisos e progresso pelo pacote cli; `options(doepe.quiet = TRUE)` silencia.
+```r
+materias <- doe_materias("2026-12-04")
+doe_filtrar(materias, texto = c("condepe", "fidem"))
+doe_existe_edicao("2026-12-04")
+```
 
-## Como funciona
+Column names of the returned data (`categoria`, `titulo`, `texto`...) follow
+the source and are in Portuguese.
 
-<img src="man/figures/funcionamento.svg" alt="Fluxo de uma consulta: cache, ritmo, site, validação e resultado." width="100%" />
+## What the package takes care of
 
-## Limites conhecidos
+- **Pacing and quota.** One request every 2 seconds. The site limits the
+  number of queries per time window; when the quota runs out, the package
+  waits for the time requested and carries on. `doe_quota()` shows the balance.
+- **Cache.** Editions of past days are stored on disk and are not requested
+  again.
+- **Format.** If the site changes its response, the error says so instead of
+  returning wrong data.
+- **Messages.** Warnings and progress through the cli package;
+  `options(doepe.quiet = TRUE)` silences them.
 
-- A versão eletrônica começa em 2019.
-- Tabelas chegam achatadas no texto.
-- Só o diário `1` (Diário Oficial do Estado) foi conferido.
-- As matérias trazem nomes de pessoas; o uso desses dados é responsabilidade
-  de quem os trata.
+## How it works
+
+<img src="man/figures/funcionamento.svg" alt="Flow of a query: cache, pacing, site, validation and result." width="100%" />
+
+## Known limits
+
+- The electronic version starts in 2019.
+- Tables arrive flattened into the text.
+- Only gazette `1` (Official Gazette of the State) was checked.
+- The items carry names of people; the use of these data is the
+  responsibility of whoever processes them.

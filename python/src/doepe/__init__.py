@@ -1,19 +1,39 @@
-"""Cliente fino, não oficial, da consulta pública do Diário Oficial de Pernambuco."""
+"""Unofficial client for the public search of the Official Gazette of Pernambuco.
 
-from .cliente import (
+Names are in English; every public name also has a Portuguese alias.
+"""
+
+from .client import (
+    Blocked,
     Bloqueado,
+    Client,
     Cliente,
+    DoepeError,
     ErroDoepe,
     ErroHTTP,
     FormatoInesperado,
+    HTTPError,
+    Item,
     LimiteExcedido,
     Materia,
+    RateLimited,
+    UnexpectedFormat,
+    filter_items,
     filtrar,
 )
 
 __version__ = "0.1.0"
 
 __all__ = [
+    "Blocked",
+    "Client",
+    "DoepeError",
+    "HTTPError",
+    "Item",
+    "RateLimited",
+    "UnexpectedFormat",
+    "filter_items",
+    # Portuguese aliases
     "Bloqueado",
     "Cliente",
     "ErroDoepe",

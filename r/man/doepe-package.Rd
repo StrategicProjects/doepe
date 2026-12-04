@@ -8,13 +8,18 @@
 \description{
 \if{html}{\figure{logo.svg}{options: style='float: right' alt='logo' width='120'}}
 
-Unofficial, thin client for the public search service of the Official Gazette of the State of Pernambuco, Brazil \url{https://diariooficial.cepe.com.br/diariooficialweb/}. Retrieves the items published in an edition as plain text, the category tree, whether an edition exists on a given date and the address of the edition's PDF. Requests are paced, past editions are cached on disk and the request quota announced by the site is respected. The data belong to 'Companhia Editora de Pernambuco' ('CEPE'), publisher of the gazette; this package is not affiliated with it. Function names, documentation and messages are in Portuguese.
+Unofficial, thin client for the public search service of the Official Gazette of the State of Pernambuco, Brazil \url{https://diariooficial.cepe.com.br/diariooficialweb/}. Retrieves the items published in an edition as plain text, the category tree, whether an edition exists on a given date and the address of the edition's PDF. Requests are paced, past editions are cached on disk and the request quota announced by the site is respected. The data belong to 'Companhia Editora de Pernambuco' ('CEPE'), publisher of the gazette; this package is not affiliated with it. Every function has a Portuguese alias.
 }
 \details{
-Os dados são da Companhia Editora de Pernambuco (CEPE,
-\url{https://www.cepe.com.br/}), responsável pelo Diário Oficial do Estado.
-Este pacote apenas consulta o serviço público do diário: não é oficial, não
-tem vínculo com a CEPE, e a publicação original é a fonte válida.
+The data belong to Companhia Editora de Pernambuco (CEPE,
+\url{https://www.cepe.com.br/}), publisher of the Official Gazette of the State.
+This package only queries the public service of the gazette: it is not
+official, it is not affiliated with CEPE, and the original publication is
+the valid source.
+
+Function and argument names are in English, and every function has a
+Portuguese alias (for example \code{\link[=doe_materias]{doe_materias()}} for \code{\link[=doe_items]{doe_items()}}). Column
+names of the returned data follow the source and are in Portuguese.
 }
 \seealso{
 Useful links:
