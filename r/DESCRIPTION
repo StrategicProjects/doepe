@@ -1,0 +1,23 @@
+Package: doepe
+Title: Cliente da Consulta Pública do Diário Oficial de Pernambuco
+Version: 0.1.0
+Authors@R: person("André", "Leite", email = "leite@de.ufpe.br", role = c("aut", "cre"))
+Description: Cliente fino, não oficial, da consulta pública do Diário Oficial
+    do Estado de Pernambuco: matérias de uma edição em texto, categorias,
+    existência de edição e endereço do PDF. A API usada é interna do site e
+    pode mudar sem aviso.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Language: pt-BR
+Depends: R (>= 4.1)
+Imports:
+    httr2 (>= 1.0.0),
+    jsonlite,
+    methods,
+    tools
+Suggests:
+    testthat (>= 3.0.0),
+    withr
+Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.0.0

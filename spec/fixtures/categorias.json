@@ -1,0 +1,29 @@
+[
+ {
+  "id": 1877,
+  "nome": "Esportes",
+  "idPai": 65,
+  "nomePai": "Licitações e Contratos",
+  "ativo": false,
+  "indentacaoOriginal": false,
+  "enviarAoOrgaoRegulador": false
+ },
+ {
+  "id": 1876,
+  "nome": "Esportes",
+  "idPai": 35,
+  "nomePai": "Secretarias de Estado",
+  "ativo": false,
+  "indentacaoOriginal": false,
+  "enviarAoOrgaoRegulador": false
+ },
+ {
+  "id": 1785,
+  "nome": "Instituto de Ciências Biológicas",
+  "idPai": 64,
+  "nomePai": "Repartições Estaduais",
+  "ativo": false,
+  "indentacaoOriginal": false,
+  "enviarAoOrgaoRegulador": false
+ }
+]

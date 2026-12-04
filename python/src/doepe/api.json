@@ -1,0 +1,60 @@
+{
+  "versao": 1,
+  "base_api": "https://diariooficial.cepe.com.br/diariooficial/public",
+  "base_arquivos": "https://cepebr-prod.s3.sa-east-1.amazonaws.com",
+  "endpoints": {
+    "materias": {
+      "caminho": "/visualizar-diario/buscarDiario",
+      "params": {"dataPublicacao": "data_tracos", "codigoDiarioOficial": "diario_base64"},
+      "resposta": "lista",
+      "campos": ["codigo", "texto", "nomeCategoria", "codigoCategoria", "dataPublicacao", "codigoDiario"],
+      "verificado": true
+    },
+    "materias_extra": {
+      "caminho": "/visualizar-diario/buscarDiarioExtra",
+      "params": {"dataPublicacao": "data_barras", "codigoDiarioOficial": "diario_numero"},
+      "resposta": "lista",
+      "campos": ["codigo", "texto", "nomeCategoria", "codigoCategoria", "dataPublicacao", "codigoDiario"],
+      "nota": "Em 2026-11-15 (dia so com edicao extra) devolveu a materia com texto vazio e o PDF em base64 no campo file; a consulta materias devolveu a mesma materia com texto.",
+      "verificado": true
+    },
+    "categorias": {
+      "caminho": "/visualizar-diario/consultarTodasCategoriasDiario",
+      "params": {"codigoDiarioOficial": "diario_base64"},
+      "resposta": "lista",
+      "campos": ["id", "nome"],
+      "verificado": true
+    },
+    "existe_edicao": {
+      "caminho": "/home/existeDiarioHome",
+      "params": {"codigoDiario": "diario_numero", "dataPublicacao": "data_barras"},
+      "resposta": "logico",
+      "verificado": true
+    },
+    "existe_extra": {
+      "caminho": "/home/existeDiarioExtraHome",
+      "params": {"codigoDiario": "diario_numero", "dataPublicacao": "data_barras"},
+      "resposta": "logico",
+      "verificado": true
+    },
+    "ultima_edicao": {
+      "caminho": "/home/dataUltimoJornalPublicado",
+      "params": {"codigoDiario": "diario_numero"},
+      "resposta": "data_barras",
+      "verificado": true
+    },
+    "diarios": {
+      "caminho": "/diarios",
+      "params": {},
+      "resposta": "lista",
+      "campos": ["codigo", "nomeFantasia"],
+      "verificado": true
+    }
+  },
+  "arquivos": {
+    "pdf": "{diario}/arquivos/resumoDiario/{data_iso}/{data_iso}{sufixo_extra}.pdf",
+    "capa": "{diario}/capas/{data_iso}{sufixo_extra}.png"
+  },
+  "sufixo_extra": "E",
+  "primeiro_ano": 2019
+}
