@@ -4,6 +4,7 @@
 
 .estado <- new.env(parent = emptyenv())
 .estado$ultima <- 0
+.estado$cota <- list()
 
 doe_spec <- function() {
   if (is.null(.estado$spec)) {
@@ -14,10 +15,33 @@ doe_spec <- function() {
 }
 
 parar <- function(classe, msg) {
-  stop(structure(
-    class = c(classe, "doepe_erro", "error", "condition"),
-    list(message = msg, call = NULL)
-  ))
+  cli::cli_abort("{msg}", class = c(classe, "doepe_erro"), call = NULL)
+}
+
+# Mensagens ao usuário passam pelo cli; options(doepe.quiet = TRUE) as silencia.
+informar <- function(msg, tipo = c("info", "aviso")) {
+  if (isTRUE(getOption("doepe.quiet", FALSE))) return(invisible())
+  tipo <- match.arg(tipo)
+  if (tipo == "aviso") cli::cli_alert_warning("{msg}") else cli::cli_alert_info("{msg}")
+}
+
+# Guarda a cota informada pelo site (cabeçalhos x-ratelimit-*) e avisa quando está no fim.
+registrar_cota <- function(resp, url) {
+  num <- function(nome) {
+    v <- suppressWarnings(as.integer(httr2::resp_header(resp, nome)))
+    if (length(v) == 1 && !is.na(v)) v else NA_integer_
+  }
+  limite <- num("x-ratelimit-limit")
+  restante <- num("x-ratelimit-remaining")
+  if (is.na(limite) && is.na(restante)) return(invisible())
+  chave <- basename(url)
+  anterior <- .estado$cota[[chave]]$restante
+  .estado$cota[[chave]] <- list(limite = limite, restante = restante, em = Sys.time())
+  if (!is.na(restante) && restante > 0 && restante <= 10 &&
+      (is.null(anterior) || is.na(anterior) || anterior > 10)) {
+    informar(paste0("restam ", restante, " requisi\u00e7\u00f5es na cota do site para ", chave), "aviso")
+  }
+  invisible()
 }
 
 como_data <- function(x) {
@@ -29,7 +53,7 @@ como_data <- function(x) {
     # as.Date aceita "04-12-2026" como ano 4; exige ano plausível
     if (!is.na(d) && as.integer(format(d, "%Y")) >= 1900) return(d)
   }
-  stop("data n\u00e3o reconhecida: ", x, " (use AAAA-MM-DD ou DD/MM/AAAA)", call. = FALSE)
+  parar("doepe_data", paste0("data n\u00e3o reconhecida: ", x, " (use AAAA-MM-DD ou DD/MM/AAAA)"))
 }
 
 codificar <- function(tipo, data, diario) {
@@ -66,13 +90,14 @@ requisitar <- function(url, params = list()) {
     esperar()
     resp <- httr2::req_perform(req)
     status <- httr2::resp_status(resp)
+    registrar_cota(resp, url)
     if ((status < 500 && status != 429) || tentativa == 3) break
     if (status == 429) {
       espera <- suppressWarnings(as.numeric(httr2::resp_header(resp, "Retry-After")))
       if (length(espera) != 1 || is.na(espera)) espera <- getOption("doepe.espera_limite", 60)
       if (espera > getOption("doepe.espera_maxima", 1800)) break
       if (espera >= 5) {
-        message("limite de requisi\u00e7\u00f5es do site atingido; aguardando ", round(espera), " s")
+        informar(paste0("cota de requisi\u00e7\u00f5es do site esgotada; aguardando ", round(espera), " s"), "aviso")
       }
       Sys.sleep(espera)
     } else {
@@ -139,7 +164,7 @@ campo <- function(lista, nome, vazio) {
 }
 
 tabela_materias <- function(bruto, extra = FALSE) {
-  data.frame(
+  tibble::tibble(
     codigo = campo(bruto, "codigo", NA_integer_),
     data = as.Date(campo(bruto, "dataPublicacao", NA_character_)),
     diario = campo(bruto, "codigoDiario", NA_integer_),
@@ -150,8 +175,7 @@ tabela_materias <- function(bruto, extra = FALSE) {
     subtitulo = campo(bruto, "subtitulo", NA_character_),
     texto = campo(bruto, "texto", NA_character_),
     resumo = campo(bruto, "resumo", NA_character_),
-    extra = rep(extra, length(bruto)),
-    stringsAsFactors = FALSE
+    extra = rep(extra, length(bruto))
   )
 }
 
@@ -168,9 +192,12 @@ dir_cache <- function() {
 #'
 #' Edições de dias anteriores a hoje ficam em cache no disco
 #' (`options(doepe.cache = FALSE)` desliga; um caminho troca a pasta).
+#' Avisos e barras de progresso usam o pacote cli;
+#' `options(doepe.quiet = TRUE)` os silencia.
 #' O ritmo padrão é de uma requisição a cada 2 segundos
-#' (`options(doepe.intervalo = )`). O site permite 100 requisições por janela
-#' e, esgotadas, responde 429 mandando esperar (vimos 15 minutos); o pacote
+#' (`options(doepe.intervalo = )`). O site permite 50 requisições de matérias
+#' por janela (veja [doe_cota()]) e, esgotadas, responde 429 mandando esperar
+#' (vimos 15 minutos); o pacote
 #' espera e continua, até o teto de `options(doepe.espera_maxima = 1800)`.
 #'
 #' @param data Data da edição: `Date` ou texto `"AAAA-MM-DD"` / `"DD/MM/AAAA"`.
@@ -178,7 +205,7 @@ dir_cache <- function() {
 #' @param edicao `"todas"` (padrão) traz a edição normal e a extra, se houver;
 #'   `"normal"` ou `"extra"` trazem só uma. `"todas"` custa duas requisições
 #'   por dia ainda não guardado em cache.
-#' @return `data.frame` com `codigo`, `data`, `diario`, `categoria`,
+#' @return Um `tibble` com `codigo`, `data`, `diario`, `categoria`,
 #'   `codigo_categoria`, `codigo_categoria_pai`, `titulo`, `subtitulo`,
 #'   `texto`, `resumo` e `extra` (de qual consulta a matéria veio).
 #' @examples
@@ -199,9 +226,7 @@ doe_materias <- function(data, diario = 1, edicao = c("todas", "normal", "extra"
     if (!is.null(partes$normal)) e <- e[!e$codigo %in% partes$normal$codigo, , drop = FALSE]
     partes$extra <- e
   }
-  saida <- do.call(rbind, unname(partes))
-  rownames(saida) <- NULL
-  saida
+  do.call(rbind, unname(partes))
 }
 
 uma_edicao <- function(dia, diario, extra) {
@@ -237,28 +262,55 @@ uma_edicao <- function(dia, diario, extra) {
 #'
 #' @param inicio,fim Datas, como em [doe_materias()].
 #' @inheritParams doe_materias
-#' @return `data.frame` como o de [doe_materias()].
+#' @return Um `tibble` como o de [doe_materias()].
 #' @export
 doe_materias_periodo <- function(inicio, fim, diario = 1, edicao = c("todas", "normal", "extra")) {
   edicao <- match.arg(edicao)
   dias <- seq(como_data(inicio), como_data(fim), by = "day")
-  do.call(rbind, lapply(dias, function(d) doe_materias(d, diario, edicao)))
+  partes <- vector("list", length(dias))
+  quieto <- isTRUE(getOption("doepe.quiet", FALSE))
+  if (!quieto) cli::cli_progress_bar("Baixando edi\u00e7\u00f5es", total = length(dias))
+  for (i in seq_along(dias)) {
+    partes[[i]] <- doe_materias(dias[i], diario, edicao)
+    if (!quieto) cli::cli_progress_update()
+  }
+  if (!quieto) cli::cli_progress_done()
+  do.call(rbind, partes)
 }
 
 #' Categorias (órgãos) de um diário
 #'
 #' @inheritParams doe_materias
-#' @return `data.frame` com `id`, `nome`, `id_pai`, `nome_pai` e `ativo`.
+#' @return Um `tibble` com `id`, `nome`, `id_pai`, `nome_pai` e `ativo`.
 #' @export
 doe_categorias <- function(diario = 1) {
   bruto <- consultar("categorias", diario = diario)
-  data.frame(
+  tibble::tibble(
     id = campo(bruto, "id", NA_integer_),
     nome = campo(bruto, "nome", NA_character_),
     id_pai = campo(bruto, "idPai", NA_integer_),
     nome_pai = campo(bruto, "nomePai", NA_character_),
-    ativo = campo(bruto, "ativo", NA),
-    stringsAsFactors = FALSE
+    ativo = campo(bruto, "ativo", NA)
+  )
+}
+
+#' Cota de requisições informada pelo site
+#'
+#' O site permite um número limitado de requisições por janela, com uma cota
+#' separada para cada endereço (vimos 50 para as matérias e 100 para as
+#' demais consultas), e informa o saldo nos cabeçalhos da resposta. Esta
+#' função devolve o último saldo visto nesta sessão, sem fazer requisição.
+#'
+#' @return Um `tibble` com `endereco`, `limite`, `restante` e `em` (quando foi
+#'   visto); zero linhas se o site ainda não informou.
+#' @export
+doe_cota <- function() {
+  cota <- .estado$cota
+  tibble::tibble(
+    endereco = as.character(names(cota)),
+    limite = vapply(cota, function(x) x$limite, integer(1), USE.NAMES = FALSE),
+    restante = vapply(cota, function(x) x$restante, integer(1), USE.NAMES = FALSE),
+    em = as.POSIXct(vapply(cota, function(x) as.numeric(x$em), numeric(1), USE.NAMES = FALSE))
   )
 }
 
@@ -283,14 +335,13 @@ doe_ultima_edicao <- function(diario = 1) {
 
 #' Diários hospedados no sistema
 #'
-#' @return `data.frame` com `codigo` e `nome`.
+#' @return Um `tibble` com `codigo` e `nome`.
 #' @export
 doe_diarios <- function() {
   bruto <- consultar("diarios")
-  data.frame(
+  tibble::tibble(
     codigo = campo(bruto, "codigo", NA_integer_),
-    nome = campo(bruto, "nomeFantasia", NA_character_),
-    stringsAsFactors = FALSE
+    nome = campo(bruto, "nomeFantasia", NA_character_)
   )
 }
 

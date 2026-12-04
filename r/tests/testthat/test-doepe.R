@@ -12,6 +12,7 @@ falso <- function(respostas) {
       if (grepl(trecho, req$url, fixed = TRUE)) {
         r <- respostas[[trecho]]
         if (is.numeric(r)) return(httr2::response(status_code = r))
+        if (is.list(r)) return(httr2::response(status_code = 200, headers = r$headers, body = charToRaw(r$body)))
         return(httr2::response(
           status_code = 200,
           headers = list("Content-Type" = "application/json"),
@@ -25,7 +26,7 @@ falso <- function(respostas) {
 }
 
 local_sem_cache <- function(env = parent.frame()) {
-  withr::local_options(list(doepe.intervalo = 0, doepe.cache = FALSE), .local_envir = env)
+  withr::local_options(list(doepe.intervalo = 0, doepe.cache = FALSE, doepe.quiet = TRUE), .local_envir = env)
 }
 
 test_that("materias monta a url e converte", {
@@ -93,7 +94,7 @@ test_that("formato inesperado e bloqueio", {
 
 test_that("cache so para dias passados", {
   pasta <- withr::local_tempdir()
-  withr::local_options(list(doepe.intervalo = 0, doepe.cache = pasta))
+  withr::local_options(list(doepe.intervalo = 0, doepe.cache = pasta, doepe.quiet = TRUE))
   f <- falso(list("buscarDiario?" = amostra("materias.json")))
   httr2::local_mocked_responses(f$mock)
   expect_equal(nrow(doe_materias("2023-03-15", edicao = "normal")), 3)
@@ -159,7 +160,7 @@ test_that("limite 429 espera e desiste", {
 
 test_that("cache da edicao extra nao guarda o pdf embutido", {
   pasta <- withr::local_tempdir()
-  withr::local_options(list(doepe.intervalo = 0, doepe.cache = pasta))
+  withr::local_options(list(doepe.intervalo = 0, doepe.cache = pasta, doepe.quiet = TRUE))
   normal <- jsonlite::fromJSON(amostra("materias.json"), simplifyVector = FALSE)
   com_pdf <- normal[[1]]; com_pdf$file <- "JVBERi0="
   f <- falso(list("buscarDiarioExtra?" = as.character(jsonlite::toJSON(list(com_pdf), auto_unbox = TRUE))))
@@ -169,4 +170,29 @@ test_that("cache da edicao extra nao guarda o pdf embutido", {
   expect_length(f$urls(), 1)
   expect_equal(a, b)
   expect_false(grepl("JVBERi0", paste(readLines(file.path(pasta, "1", "2023-03-15E.json"), warn = FALSE), collapse = "")))
+})
+
+test_that("devolve tibble, registra a cota e avisa quando esta no fim", {
+  withr::local_options(list(doepe.intervalo = 0, doepe.cache = FALSE, doepe.quiet = FALSE))
+  f <- falso(list("existeDiarioHome" = list(
+    body = "true",
+    headers = list("x-ratelimit-limit" = "100", "x-ratelimit-remaining" = "7")
+  )))
+  httr2::local_mocked_responses(f$mock)
+  expect_message(doe_existe_edicao("2026-12-04"), "restam 7")
+  cota <- doe_cota()
+  cota <- cota[cota$endereco == "existeDiarioHome", ]
+  expect_equal(cota$restante, 7L)
+  expect_equal(cota$limite, 100L)
+  expect_no_message(doe_existe_edicao("2026-12-04"))
+  httr2::local_mocked_responses(falso(list("buscarDiario?" = amostra("materias.json")))$mock)
+  expect_s3_class(doe_materias("2026-12-04", edicao = "normal"), "tbl_df")
+})
+
+test_that("periodo junta os dias", {
+  local_sem_cache()
+  httr2::local_mocked_responses(falso(list("buscarDiario?" = amostra("materias.json")))$mock)
+  m <- doe_materias_periodo("2026-12-03", "2026-12-04", edicao = "normal")
+  expect_equal(nrow(m), 6)
+  expect_s3_class(m, "tbl_df")
 })

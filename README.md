@@ -31,7 +31,7 @@ Sem dependências além da biblioteca padrão. Instalação local: `pip install 
 ```r
 library(doepe)
 
-m <- doe_materias("2026-12-04")                # data.frame (edição normal + extra)
+m <- doe_materias("2026-12-04")                # tibble (edição normal + extra)
 doe_filtrar(m, texto = c("condepe", "fidem"))
 doe_filtrar(m, categoria = "governo do estado")
 
@@ -47,11 +47,15 @@ Instalação local: `devtools::install("r")`.
 
 - **Ritmo:** uma requisição a cada 2 segundos (`Cliente(intervalo=)` /
   `options(doepe.intervalo=)`).
-- **Cota do site:** 100 requisições por janela (cabeçalho `x-ratelimit-limit`); esgotada, o
-  site responde 429 e manda esperar (vimos 15 minutos). O tamanho da janela não é
-  informado. O cliente espera o tempo pedido e continua, até 3 vezes e até o teto de 30
-  minutos por espera (`espera_maxima` / `options(doepe.espera_maxima=)`); acima disso, dá
-  erro. Uma carga histórica longa leva dias, não horas: planeje em lotes e conte com o cache.
+- **Cota do site:** cada endereço tem a sua cota por janela, informada nos cabeçalhos
+  `x-ratelimit-*`: vimos 50 para a consulta de matérias e 100 para as demais. Esgotada, o
+  site responde 429 e manda esperar (vimos 15 minutos). O cliente espera o tempo pedido e
+  continua, até 3 vezes e até o teto de 30 minutos por espera (`espera_maxima` /
+  `options(doepe.espera_maxima=)`); acima disso, dá erro. O saldo fica em `Cliente.cota` /
+  `doe_cota()`. Uma carga histórica longa leva dias: planeje em lotes e conte com o cache.
+- **Mensagens:** no R saem pelo pacote cli (`options(doepe.quiet = TRUE)` silencia); no
+  Python, pelo `logging` padrão, registrador `"doepe"`
+  (`logging.basicConfig(level=logging.INFO)` para vê-las).
 - **Edições:** por padrão vêm a edição normal e a extra do dia, sem repetir matéria; a
   coluna/campo `extra` diz de qual consulta veio. `edicao="normal"` ou `"extra"` traz só
   uma e custa uma requisição em vez de duas.

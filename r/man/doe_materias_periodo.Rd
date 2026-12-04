@@ -21,7 +21,7 @@ doe_materias_periodo(
 por dia ainda não guardado em cache.}
 }
 \value{
-\code{data.frame} como o de \code{\link[=doe_materias]{doe_materias()}}.
+Um \code{tibble} como o de \code{\link[=doe_materias]{doe_materias()}}.
 }
 \description{
 Consulta as edições de todos os dias entre duas datas (inclusive).

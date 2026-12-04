@@ -2,6 +2,7 @@
 
 export(doe_baixar_pdf)
 export(doe_categorias)
+export(doe_cota)
 export(doe_diarios)
 export(doe_existe_edicao)
 export(doe_filtrar)

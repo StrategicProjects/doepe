@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import os
 import time
 import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
-import warnings
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
@@ -23,6 +23,11 @@ from importlib import resources
 from pathlib import Path
 
 SPEC = json.loads(resources.files("doepe").joinpath("api.json").read_text("utf-8"))
+
+# Mensagens saem pelo logging padrão, no registrador "doepe": avisos de cota em
+# WARNING, andamento em INFO, cada requisição em DEBUG. Para vê-las:
+# logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("doepe")
 
 USER_AGENT = "doepe-python/0.1.0 (cliente nao oficial; pesquisa)"
 
@@ -32,11 +37,18 @@ class ErroDoepe(Exception):
 
 
 class ErroHTTP(ErroDoepe):
-    def __init__(self, status: int, url: str, retry_after: float | None = None):
+    def __init__(
+        self,
+        status: int,
+        url: str,
+        retry_after: float | None = None,
+        cabecalhos: dict | None = None,
+    ):
         super().__init__(f"HTTP {status} em {url}")
         self.status = status
         self.url = url
         self.retry_after = retry_after
+        self.cabecalhos = cabecalhos or {}
 
 
 class Bloqueado(ErroHTTP):
@@ -126,20 +138,23 @@ def filtrar(
     return saida
 
 
-def _buscar_urllib(url: str, user_agent: str, timeout: float) -> bytes:
+def _buscar_urllib(url: str, user_agent: str, timeout: float) -> tuple[bytes, dict]:
     req = urllib.request.Request(
         url, headers={"User-Agent": user_agent, "Accept": "application/json"}
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return resp.read()
+            return resp.read(), {k.lower(): v for k, v in resp.headers.items()}
     except urllib.error.HTTPError as e:
+        cab = {k.lower(): v for k, v in e.headers.items()}
         if e.code == 403:
-            raise Bloqueado(e.code, url) from None
+            raise Bloqueado(e.code, url, cabecalhos=cab) from None
         if e.code == 429:
-            espera = e.headers.get("Retry-After", "")
-            raise LimiteExcedido(e.code, url, float(espera) if espera.isdigit() else None) from None
-        raise ErroHTTP(e.code, url) from None
+            espera = cab.get("retry-after", "")
+            raise LimiteExcedido(
+                e.code, url, float(espera) if espera.isdigit() else None, cab
+            ) from None
+        raise ErroHTTP(e.code, url, cabecalhos=cab) from None
 
 
 def _dir_cache_padrao() -> Path:
@@ -153,8 +168,11 @@ class Cliente:
     intervalo: segundos mínimos entre requisições (padrão 2).
     espera_limite: segundos de pausa ao receber 429 sem ``Retry-After`` (padrão 60).
     espera_maxima: maior pausa aceita ao receber 429 (padrão 1800). O site permite
-        100 requisições por janela e, esgotadas, manda esperar (vimos 15 minutos).
+        de 50 a 100 requisições por janela, conforme o endereço, e, esgotadas, manda
+        esperar (vimos 15 minutos).
         Se a espera pedida passar disso, levanta ``LimiteExcedido`` em vez de dormir.
+    ``cota`` guarda, por endereço consultado (ex.: ``"buscarDiario"``), o último saldo
+    de requisições informado pelo site: ``limite``, ``restante`` e ``em``.
     cache: pasta do cache em disco; ``None`` usa ``~/.cache/doepe``; ``False`` desliga.
         Só edições de dias anteriores a hoje são guardadas.
     """
@@ -168,7 +186,7 @@ class Cliente:
         tentativas: int = 3,
         espera_limite: float = 60.0,
         espera_maxima: float = 1800.0,
-        _buscar: Callable[[str, str, float], bytes] | None = None,
+        _buscar: Callable[[str, str, float], tuple[bytes, dict]] | None = None,
     ):
         self.intervalo = intervalo
         self.user_agent = user_agent
@@ -178,6 +196,7 @@ class Cliente:
         self.espera_maxima = espera_maxima
         self._buscar = _buscar or _buscar_urllib
         self._ultima = 0.0
+        self.cota: dict[str, dict] = {}
         if cache is False:
             self.cache = None
         else:
@@ -195,18 +214,19 @@ class Cliente:
         for tentativa in range(1, self.tentativas + 1):
             self._esperar()
             try:
-                return self._buscar(url, self.user_agent, self.timeout)
+                log.debug("GET %s", url)
+                corpo, cab = self._buscar(url, self.user_agent, self.timeout)
+                self._registrar_cota(cab, url)
+                return corpo
             except Bloqueado:
                 raise
             except LimiteExcedido as e:
+                self._registrar_cota(e.cabecalhos, url)
                 espera = self.espera_limite if e.retry_after is None else e.retry_after
                 if tentativa == self.tentativas or espera > self.espera_maxima:
                     raise
                 if espera >= 5:
-                    warnings.warn(
-                        f"limite de requisições do site atingido; aguardando {espera:.0f} s",
-                        stacklevel=4,
-                    )
+                    log.warning("cota de requisições do site esgotada; aguardando %.0f s", espera)
                 time.sleep(espera)
                 continue
             except ErroHTTP as e:
@@ -217,6 +237,25 @@ class Cliente:
                     raise ErroDoepe(f"falha de rede em {url}: {e}") from e
             time.sleep(2**tentativa)
         raise AssertionError("inalcançável")
+
+    def _registrar_cota(self, cab: dict, url: str) -> None:
+        """Guarda em ``self.cota`` o saldo informado pelo site (x-ratelimit-*).
+
+        O site mantém uma cota separada por endereço, com limites diferentes.
+        """
+
+        def num(nome):
+            v = cab.get(nome, "")
+            return int(v) if v.isdigit() else None
+
+        limite, restante = num("x-ratelimit-limit"), num("x-ratelimit-remaining")
+        if limite is None and restante is None:
+            return
+        chave = urllib.parse.urlsplit(url).path.rsplit("/", 1)[-1]
+        anterior = self.cota.get(chave, {}).get("restante")
+        self.cota[chave] = {"limite": limite, "restante": restante, "em": datetime.now()}
+        if restante is not None and 0 < restante <= 10 and (anterior is None or anterior > 10):
+            log.warning("restam %d requisições na cota do site para %s", restante, chave)
 
     def _url(self, nome: str, data: date | None, diario: int) -> str:
         ep = SPEC["endpoints"][nome]
@@ -295,6 +334,7 @@ class Cliente:
         """Matérias de todas as edições entre duas datas (inclusive)."""
         dia, ultimo = _como_data(inicio), _como_data(fim)
         while dia <= ultimo:
+            log.info("edição de %s", dia.isoformat())
             yield from self.materias(dia, diario, edicao)
             dia += timedelta(days=1)
 

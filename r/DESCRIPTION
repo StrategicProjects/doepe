@@ -11,9 +11,11 @@ Encoding: UTF-8
 Language: pt-BR
 Depends: R (>= 4.1)
 Imports:
+    cli (>= 3.6.0),
     httr2 (>= 1.0.0),
     jsonlite,
     methods,
+    tibble,
     tools
 Suggests:
     testthat (>= 3.0.0),

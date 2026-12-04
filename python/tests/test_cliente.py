@@ -24,7 +24,7 @@ class Falso:
             if trecho in url:
                 if isinstance(corpo, Exception):
                     raise corpo
-                return corpo
+                return corpo if isinstance(corpo, tuple) else (corpo, {})
         raise AssertionError(f"url inesperada: {url}")
 
 
@@ -170,3 +170,26 @@ def test_filtrar_ignora_acento_e_caixa():
     assert doepe.filtrar(ms, texto="termo que nao existe xyz") == []
     palavra = ms[1].texto.split()[0]
     assert ms[1] in doepe.filtrar(ms, texto=["xyz-nada", palavra.upper()])
+
+
+def test_cota_registrada_e_aviso_no_fim(caplog):
+    cab = {"x-ratelimit-limit": "100", "x-ratelimit-remaining": "7"}
+    c, _ = cliente({"existeDiarioHome": (b"true", cab)})
+    with caplog.at_level("WARNING", logger="doepe"):
+        assert c.cota == {}
+        c.existe_edicao("2026-12-04")
+        c.existe_edicao("2026-12-04")
+    assert c.cota["existeDiarioHome"]["limite"] == 100
+    assert c.cota["existeDiarioHome"]["restante"] == 7
+    assert [r.message for r in caplog.records] == [
+        "restam 7 requisições na cota do site para existeDiarioHome"
+    ]
+
+
+def test_espera_longa_demais_desiste_sem_dormir():
+    erro = doepe.LimiteExcedido(429, "x", retry_after=5000, cabecalhos={"x-ratelimit-remaining": "0"})
+    c, falso = cliente({"buscarDiario?": erro})
+    with pytest.raises(doepe.LimiteExcedido) as e:
+        c.materias("2026-12-04", edicao="normal")
+    assert len(falso.urls) == 1 and e.value.retry_after == 5000
+    assert c.cota["buscarDiario"]["restante"] == 0

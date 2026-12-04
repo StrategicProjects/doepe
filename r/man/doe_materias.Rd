@@ -16,7 +16,7 @@ doe_materias(data, diario = 1, edicao = c("todas", "normal", "extra"))
 por dia ainda não guardado em cache.}
 }
 \value{
-\code{data.frame} com \code{codigo}, \code{data}, \code{diario}, \code{categoria},
+Um \code{tibble} com \code{codigo}, \code{data}, \code{diario}, \code{categoria},
 \code{codigo_categoria}, \code{codigo_categoria_pai}, \code{titulo}, \code{subtitulo},
 \code{texto}, \code{resumo} e \code{extra} (de qual consulta a matéria veio).
 }
@@ -27,9 +27,12 @@ uma tabela com zero linhas.
 \details{
 Edições de dias anteriores a hoje ficam em cache no disco
 (\code{options(doepe.cache = FALSE)} desliga; um caminho troca a pasta).
+Avisos e barras de progresso usam o pacote cli;
+\code{options(doepe.quiet = TRUE)} os silencia.
 O ritmo padrão é de uma requisição a cada 2 segundos
-(\code{options(doepe.intervalo = )}). O site permite 100 requisições por janela
-e, esgotadas, responde 429 mandando esperar (vimos 15 minutos); o pacote
+(\code{options(doepe.intervalo = )}). O site permite 50 requisições de matérias
+por janela (veja \code{\link[=doe_cota]{doe_cota()}}) e, esgotadas, responde 429 mandando esperar
+(vimos 15 minutos); o pacote
 espera e continua, até o teto de \code{options(doepe.espera_maxima = 1800)}.
 }
 \examples{

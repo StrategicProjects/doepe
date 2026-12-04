@@ -7,7 +7,7 @@
 doe_diarios()
 }
 \value{
-\code{data.frame} com \code{codigo} e \code{nome}.
+Um \code{tibble} com \code{codigo} e \code{nome}.
 }
 \description{
 Diários hospedados no sistema

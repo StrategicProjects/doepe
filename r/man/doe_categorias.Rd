@@ -10,7 +10,7 @@ doe_categorias(diario = 1)
 \item{diario}{Código do diário (1 = Diário Oficial do Estado). Veja \code{\link[=doe_diarios]{doe_diarios()}}.}
 }
 \value{
-\code{data.frame} com \code{id}, \code{nome}, \code{id_pai}, \code{nome_pai} e \code{ativo}.
+Um \code{tibble} com \code{id}, \code{nome}, \code{id_pai}, \code{nome_pai} e \code{ativo}.
 }
 \description{
 Categorias (órgãos) de um diário
