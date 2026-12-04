@@ -20,6 +20,9 @@ identifiers:
   - type: doi
     value: "10.5281/zenodo.24836011"
     description: The DOI of the release python-v0.1.0.
+  - type: doi
+    value: "10.5281/zenodo.24839833"
+    description: The DOI of the release python-v0.1.1.
 repository-code: "https://github.com/StrategicProjects/doepe"
 url: "https://strategicprojects.github.io/doepe/"
 keywords:
