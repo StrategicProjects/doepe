@@ -132,7 +132,7 @@ cd r && Rscript -e 'devtools::test()'
 
 ## Como citar
 
-Leite, A., Wasiliew, M., Vasconcelos, H., Amorim, C., Bezerra, D., & Nascimento Barreto, J.
+Leite, A., Wasiliew, M., Vasconcelos, H., Amorim, C., Bezerra, D., Nascimento Barreto, J., & Nunes Braz de Oliveira, H.
 *doepe: clients for the public search of the Official Gazette of Pernambuco in R and
 Python*. Zenodo. <https://doi.org/10.5281/zenodo.24836010>
 
