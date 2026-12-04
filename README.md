@@ -123,8 +123,6 @@ Os diagramas são gerados com `rpic --prelude theme=<editorial-light.pic> --svg`
 edite esse arquivo, rode `scripts/sync_spec.sh` e os dois pacotes acompanham; um teste do
 Python falha se a cópia estiver defasada.
 
-Como publicar no PyPI e no CRAN: [PUBLICAR.md](PUBLICAR.md).
-
 Testes (sem rede):
 
 ```sh

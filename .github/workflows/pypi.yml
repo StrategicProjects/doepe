@@ -2,7 +2,7 @@ name: PyPI
 
 # Publica o pacote Python no PyPI por "Trusted Publishing" (sem senha nem token).
 # Dispara ao publicar no GitHub uma release cuja etiqueta começa com "python-v",
-# por exemplo python-v0.1.0. Veja PUBLICAR.md.
+# por exemplo python-v0.1.0.
 on:
   release:
     types: [published]
