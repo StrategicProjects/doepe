@@ -37,7 +37,7 @@ SPEC = json.loads(resources.files("doepe").joinpath("api.json").read_text("utf-8
 # logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("doepe")
 
-USER_AGENT = "doepe-python/0.1.0 (unofficial client; research)"
+USER_AGENT = "doepe-python/0.1.1 (unofficial client; research)"
 
 _EDITIONS = ("all", "regular", "extra")
 _EDITIONS_PT = {"todas": "all", "normal": "regular", "extra": "extra"}

@@ -10,7 +10,7 @@ abstract: >-
   site is respected. The data belong to Companhia Editora de Pernambuco (CEPE),
   publisher of the gazette; the packages are not affiliated with it.
 type: software
-version: 0.1.0
+version: 0.1.1
 license: MIT
 doi: "10.5281/zenodo.24836010"
 identifiers:

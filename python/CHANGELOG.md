@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Hortênsia Nunes Braz de Oliveira joins the authors. No change in the code.
+
 ## 0.1.0
 
 - First release.
