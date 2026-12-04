@@ -78,3 +78,11 @@ devtools::submit_cran()               # confirma por um link enviado por e-mail
 
 As observações ao revisor estão em `r/cran-comments.md`. Depois de aceito, marque a versão:
 `gh release create r-v0.1.0 --title "doepe (R) 0.1.0" --notes-file r/NEWS.md`.
+
+## DOI no Zenodo
+
+O repositório está ligado ao Zenodo: cada release do GitHub é arquivada e recebe um DOI. Os
+autores e a descrição vêm de `CITATION.cff`. Depois da primeira release, acrescente a esse
+arquivo o DOI geral (o que sempre aponta para a versão mais recente) e ponha o selo nos
+READMEs. O Zenodo arquiva o repositório inteiro, então as releases `python-v*` e `r-v*`
+geram, cada uma, uma versão do mesmo registro.

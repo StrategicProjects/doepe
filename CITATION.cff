@@ -1,0 +1,44 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "doepe: clients for the public search of the Official Gazette of Pernambuco in R and Python"
+abstract: >-
+  Unofficial, thin clients in R and Python for the public search service of the
+  Official Gazette of the State of Pernambuco, Brazil. They retrieve the items
+  published in an edition as plain text, the category tree, whether an edition
+  exists on a given date and the address of the edition's PDF. Requests are
+  paced, past editions are cached on disk and the request quota announced by the
+  site is respected. The data belong to Companhia Editora de Pernambuco (CEPE),
+  publisher of the gazette; the packages are not affiliated with it.
+type: software
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/StrategicProjects/doepe"
+url: "https://strategicprojects.github.io/doepe/"
+keywords:
+  - Diário Oficial
+  - official gazette
+  - Pernambuco
+  - Brazil
+  - open government
+  - R
+  - Python
+authors:
+  - family-names: Leite
+    given-names: André
+    email: leite@castlab.org
+    orcid: "https://orcid.org/0000-0002-4718-9766"
+  - family-names: Wasiliew
+    given-names: Marcos
+    orcid: "https://orcid.org/0009-0004-4694-3159"
+  - family-names: Vasconcelos
+    given-names: Hugo
+    orcid: "https://orcid.org/0000-0001-6249-0920"
+  - family-names: Amorim
+    given-names: Carlos
+    orcid: "https://orcid.org/0000-0001-6315-8305"
+  - family-names: Bezerra
+    given-names: Diogo
+    orcid: "https://orcid.org/0000-0002-1216-8674"
+  - family-names: Nascimento Barreto
+    given-names: Júlia
+    orcid: "https://orcid.org/0009-0004-2851-7770"
