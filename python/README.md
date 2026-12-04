@@ -2,6 +2,8 @@
 
 # doepe
 
+[![PyPI](https://img.shields.io/pypi/v/doepe.svg)](https://pypi.org/project/doepe/) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24836010.svg)](https://doi.org/10.5281/zenodo.24836010)
+
 An **unofficial** client for the public search of the Official Gazette of the State of
 Pernambuco, Brazil (*Diário Oficial do Estado de Pernambuco*). It returns the items
 published in an edition as plain text, with no PDF parsing, and has no dependencies

@@ -3,6 +3,8 @@
 
 # doepe
 
+[![PyPI](https://img.shields.io/pypi/v/doepe.svg)](https://pypi.org/project/doepe/) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24836010.svg)](https://doi.org/10.5281/zenodo.24836010)
+
 Clientes finos, **não oficiais**, da consulta pública do Diário Oficial do Estado de
 Pernambuco (`diariooficial.cepe.com.br`), em Python e em R. Devolvem as matérias de uma
 edição já em texto, sem leitura de PDF.
@@ -38,7 +40,7 @@ materias = c.materias("2026-12-04")
 doepe.filtrar(materias, texto=["condepe", "fidem"])
 ```
 
-Sem dependências além da biblioteca padrão. Instalação: `pip install doepe` (depois de publicado) ou `pip install ./python`.
+Sem dependências além da biblioteca padrão. Instalação: `pip install doepe`.
 Documentação: <https://strategicprojects.github.io/doepe/python/>.
 
 ## R
@@ -129,3 +131,11 @@ Testes (sem rede):
 cd python && uv run --with pytest --with-editable . pytest
 cd r && Rscript -e 'devtools::test()'
 ```
+
+## Como citar
+
+Leite, A., Wasiliew, M., Vasconcelos, H., Amorim, C., Bezerra, D., & Nascimento Barreto, J.
+*doepe: clients for the public search of the Official Gazette of Pernambuco in R and
+Python*. Zenodo. <https://doi.org/10.5281/zenodo.24836010>
+
+O DOI acima aponta sempre para a versão mais recente; os metadados estão em `CITATION.cff`.

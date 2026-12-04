@@ -1,5 +1,9 @@
 # doepe <img src="man/figures/logo.svg" align="right" height="139" alt="" />
 
+<!-- badges: start -->
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24836010.svg)](https://doi.org/10.5281/zenodo.24836010)
+<!-- badges: end -->
+
 An **unofficial** client for the public search of the Official Gazette of the
 State of Pernambuco, Brazil (*Diário Oficial do Estado de Pernambuco*). It
 returns the items published in an edition as plain text, with no PDF parsing.

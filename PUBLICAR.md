@@ -82,7 +82,7 @@ As observações ao revisor estão em `r/cran-comments.md`. Depois de aceito, ma
 ## DOI no Zenodo
 
 O repositório está ligado ao Zenodo: cada release do GitHub é arquivada e recebe um DOI. Os
-autores e a descrição vêm de `CITATION.cff`. Depois da primeira release, acrescente a esse
-arquivo o DOI geral (o que sempre aponta para a versão mais recente) e ponha o selo nos
-READMEs. O Zenodo arquiva o repositório inteiro, então as releases `python-v*` e `r-v*`
+autores e a descrição vêm de `CITATION.cff`. O DOI geral, que sempre aponta para a versão
+mais recente, é `10.5281/zenodo.24836010`; a cada release, acrescente o DOI da versão em
+`CITATION.cff`. O Zenodo arquiva o repositório inteiro, então as releases `python-v*` e `r-v*`
 geram, cada uma, uma versão do mesmo registro.

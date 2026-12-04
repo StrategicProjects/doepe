@@ -12,6 +12,14 @@ abstract: >-
 type: software
 version: 0.1.0
 license: MIT
+doi: "10.5281/zenodo.24836010"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24836010"
+    description: The concept DOI, which always resolves to the latest version.
+  - type: doi
+    value: "10.5281/zenodo.24836011"
+    description: The DOI of the release python-v0.1.0.
 repository-code: "https://github.com/StrategicProjects/doepe"
 url: "https://strategicprojects.github.io/doepe/"
 keywords:
