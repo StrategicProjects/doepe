@@ -1,0 +1,21 @@
+# Funcionamento de uma consulta de matérias: cache, ritmo, cota do site e validação.
+margin = 0.15
+
+# linha de cima: da chamada ao site
+Call:  node("doe_materias()" "Cliente.materias()" mono small, wid 1.7)
+Cache: store("Cache em disco" "dia já baixado?" mono small, at Call + (2.4, 0))
+Ritmo: node("Ritmo" "1 a cada 2 s" mono small, at Cache + (2.4, 0))
+Site:  ext("Site do Diário" "cota por janela" mono small, at Ritmo + (2.6, 0))
+
+# linha de baixo: validação e resultado
+Val: node("Validação" "campos do contrato" mono small, at Site + (0, -1.3))
+Res: focal("Matérias" "tibble · list[Materia]" mono small, wid 1.7 at (Cache.x, Val.y))
+
+flow(Call.e, Cache.w)
+flow(Cache.e, Ritmo.w, "não achou")
+flow(Ritmo.e + (0, 0.12), Site.w + (0, 0.12), "GET")
+flowopt(Site.w - (0, 0.12), Ritmo.e - (0, 0.12))
+alabel("429: espera", (0.5 between Ritmo.e and Site.w) - (0, 0.24))
+flow(Site.s, Val.n, "JSON")
+flowhot(Val.w, Res.e, "valida e converte")
+flow(Cache.s, Res.n, "achou")

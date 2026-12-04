@@ -1,5 +1,9 @@
 """Cliente da API pública do Diário Oficial do Estado de Pernambuco.
 
+Os dados são da Companhia Editora de Pernambuco (CEPE, https://www.cepe.com.br/),
+responsável pelo diário. Este pacote não é oficial nem tem vínculo com a CEPE; a
+publicação original é a fonte válida.
+
 A API é interna do site da CEPE: não tem contrato nem garantia. Os endereços e
 formatos de parâmetro ficam em ``api.json`` (cópia de ``spec/api.json``, a fonte
 única compartilhada com o pacote R).
@@ -352,6 +356,22 @@ class Cliente:
     def diarios(self) -> list[dict]:
         """Diários hospedados no sistema (``codigo``, ``nomeFantasia``)."""
         return self._consultar("diarios")
+
+    def limpar_cache(self, antes_de: date | str | None = None) -> int:
+        """Apaga as edições guardadas em cache; devolve quantos arquivos saíram.
+
+        antes_de: se informada, apaga só as edições anteriores a essa data.
+        """
+        if self.cache is None or not self.cache.exists():
+            return 0
+        limite = _como_data(antes_de) if antes_de is not None else None
+        apagados = 0
+        for arquivo in self.cache.glob("*/????-??-??*.json"):
+            if limite is None or date.fromisoformat(arquivo.name[:10]) < limite:
+                arquivo.unlink()
+                apagados += 1
+        log.info("%d arquivo(s) apagado(s) do cache", apagados)
+        return apagados
 
     # --- arquivos -------------------------------------------------------
 

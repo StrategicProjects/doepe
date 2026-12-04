@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>doepe: Diário Oficial de Pernambuco em R e Python</title>
+<meta name="description" content="Clientes não oficiais, em R e Python, da consulta pública do Diário Oficial do Estado de Pernambuco.">
+<link rel="icon" href="logo-r.svg" type="image/svg+xml">
+<style>
+  :root { --tinta: #2d3142; --suave: #4f5d75; --papel: #f5f5f5; --regua: #d9dadf; --r: #bf4520; --py: #2e5aa8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--papel); color: var(--tinta);
+         font: 17px/1.55 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 46rem; margin: 0 auto; padding: 4rem 1.5rem 3rem; }
+  h1 { font-size: 2.6rem; letter-spacing: -0.02em; margin: 0 0 0.4rem; }
+  .lema { font-size: 1.2rem; color: var(--suave); margin: 0 0 2.5rem; }
+  .pacotes { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.25rem; }
+  a.pacote { display: flex; gap: 1rem; align-items: center; padding: 1.25rem; background: #fff;
+             border: 1px solid var(--regua); border-radius: 8px; color: inherit; text-decoration: none; }
+  a.pacote:hover, a.pacote:focus-visible { border-color: var(--tinta); }
+  a.pacote img { width: 72px; height: auto; flex: none; }
+  a.pacote strong { display: block; font-size: 1.15rem; }
+  a.pacote span { color: var(--suave); font-size: 0.95rem; }
+  a.pacote.r strong { color: var(--r); }
+  a.pacote.py strong { color: var(--py); }
+  .aviso { margin-top: 2.5rem; padding: 1rem 1.25rem; border-left: 4px solid var(--r); background: #fff; }
+  .aviso a, footer a { color: var(--py); }
+  footer { margin-top: 2.5rem; color: var(--suave); font-size: 0.95rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>doepe</h1>
+  <p class="lema">O Diário Oficial do Estado de Pernambuco em texto, direto no R e no Python.</p>
+
+  <div class="pacotes">
+    <a class="pacote r" href="r/">
+      <img src="logo-r.svg" alt="">
+      <div><strong>Pacote R</strong><span>tibble, httr2 e cli. Documentação e vinhetas.</span></div>
+    </a>
+    <a class="pacote py" href="python/">
+      <img src="logo-python.svg" alt="">
+      <div><strong>Pacote Python</strong><span>Sem dependências. Documentação e exemplos.</span></div>
+    </a>
+  </div>
+
+  <p class="aviso"><strong>Aviso.</strong> Os dados são da
+    <a href="https://www.cepe.com.br/">Companhia Editora de Pernambuco (CEPE)</a>, responsável pelo
+    <a href="https://diariooficial.cepe.com.br/diariooficialweb/">Diário Oficial do Estado</a>.
+    Os pacotes apenas consultam o serviço público do diário; não são oficiais, não têm vínculo com a
+    CEPE e não substituem a publicação original, que é a fonte válida.</p>
+
+  <footer>Código em <a href="https://github.com/StrategicProjects/doepe">github.com/StrategicProjects/doepe</a>. Licença MIT.</footer>
+</main>
+</body>
+</html>

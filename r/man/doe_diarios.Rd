@@ -12,3 +12,8 @@ Um \code{tibble} com \code{codigo} e \code{nome}.
 \description{
 Diários hospedados no sistema
 }
+\examples{
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
+doe_diarios()
+\dontshow{\}) # examplesIf}
+}

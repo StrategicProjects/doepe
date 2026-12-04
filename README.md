@@ -1,11 +1,19 @@
+<img src="logos/logo-r.svg" align="right" height="120" alt="" />
+<img src="logos/logo-python.svg" align="right" height="120" alt="" />
+
 # doepe
 
 Clientes finos, **não oficiais**, da consulta pública do Diário Oficial do Estado de
 Pernambuco (`diariooficial.cepe.com.br`), em Python e em R. Devolvem as matérias de uma
 edição já em texto, sem leitura de PDF.
 
-Este projeto não tem vínculo com a CEPE. A API usada é interna do site: não tem contrato
-nem garantia e pode mudar ou ser fechada sem aviso.
+> **Aviso.** Os dados são da [Companhia Editora de Pernambuco (CEPE)](https://www.cepe.com.br/),
+> responsável pelo [Diário Oficial do Estado](https://diariooficial.cepe.com.br/diariooficialweb/).
+> Este pacote apenas consulta o serviço público do diário; não é oficial, não tem vínculo
+> com a CEPE e não altera nem substitui a publicação original, que é a fonte válida.
+
+A API usada é interna do site: não tem contrato nem garantia e pode mudar ou ser fechada
+sem aviso.
 
 ## Python
 
@@ -24,7 +32,8 @@ for m in c.materias_periodo("2026-12-01", "2026-12-04"):
     ...
 ```
 
-Sem dependências além da biblioteca padrão. Instalação local: `pip install ./python`.
+Sem dependências além da biblioteca padrão. Instalação: `pip install doepe` (depois de publicado) ou `pip install ./python`.
+Documentação: <https://strategicprojects.github.io/doepe/python/>.
 
 ## R
 
@@ -41,7 +50,8 @@ doe_url_pdf("2026-12-04")
 doe_materias_periodo("2026-12-01", "2026-12-04")
 ```
 
-Instalação local: `devtools::install("r")`.
+Instalação: `remotes::install_github("StrategicProjects/doepe", subdir = "r")`.
+Documentação: <https://strategicprojects.github.io/doepe/r/>.
 
 ## Comportamento comum
 
@@ -82,13 +92,20 @@ Instalação local: `devtools::install("r")`.
 
 ## Organização
 
+![Arquitetura: um contrato comum lido pelos dois pacotes.](diagramas/arquitetura.svg)
+
 ```
 spec/api.json      contrato da API: endereços, formato de cada parâmetro, campos esperados
 spec/fixtures/     amostras reais (texto truncado) usadas nos testes dos dois pacotes
-python/            pacote Python
-r/                 pacote R
-scripts/sync_spec.sh   copia spec/ para dentro dos pacotes
+python/            pacote Python (site em mkdocs: python/docs)
+r/                 pacote R (site em pkgdown, vinhetas em r/vignettes)
+logos/             logos hexagonais em SVG
+diagramas/         diagramas em pic (fonte) e SVG
+site-raiz/         página de entrada do site
+scripts/sync_spec.sh   copia contrato, amostras, logos e diagramas para dentro dos pacotes
 ```
+
+Os diagramas são gerados com `rpic --prelude theme=<editorial-light.pic> --svg`.
 
 `spec/api.json` é a fonte única. Se o site mudar um endereço ou um formato de parâmetro,
 edite esse arquivo, rode `scripts/sync_spec.sh` e os dois pacotes acompanham; um teste do

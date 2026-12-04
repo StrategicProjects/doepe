@@ -4,12 +4,12 @@
 \alias{doe_baixar_pdf}
 \title{Baixa o PDF da edição completa}
 \usage{
-doe_baixar_pdf(data, destino = ".", diario = 1, extra = FALSE)
+doe_baixar_pdf(data, destino, diario = 1, extra = FALSE)
 }
 \arguments{
 \item{data}{Data da edição: \code{Date} ou texto \code{"AAAA-MM-DD"} / \code{"DD/MM/AAAA"}.}
 
-\item{destino}{Pasta ou nome de arquivo.}
+\item{destino}{Pasta ou nome do arquivo onde gravar o PDF.}
 
 \item{diario}{Código do diário (1 = Diário Oficial do Estado). Veja \code{\link[=doe_diarios]{doe_diarios()}}.}
 
@@ -20,4 +20,9 @@ O caminho do arquivo gravado, de forma invisível.
 }
 \description{
 Baixa o PDF da edição completa
+}
+\examples{
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
+doe_baixar_pdf("2026-12-04", tempdir())
+\dontshow{\}) # examplesIf}
 }

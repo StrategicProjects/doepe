@@ -36,8 +36,8 @@ por janela (veja \code{\link[=doe_cota]{doe_cota()}}) e, esgotadas, responde 429
 espera e continua, até o teto de \code{options(doepe.espera_maxima = 1800)}.
 }
 \examples{
-\dontrun{
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
 m <- doe_materias("2026-12-04")
 doe_filtrar(m, texto = "condepe")
-}
+\dontshow{\}) # examplesIf}
 }

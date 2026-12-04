@@ -1,25 +1,37 @@
 Package: doepe
-Title: Cliente da Consulta Pública do Diário Oficial de Pernambuco
+Title: Client for the Public Search of the Official Gazette of Pernambuco
 Version: 0.1.0
 Authors@R: person("André", "Leite", email = "leite@de.ufpe.br", role = c("aut", "cre"))
-Description: Cliente fino, não oficial, da consulta pública do Diário Oficial
-    do Estado de Pernambuco: matérias de uma edição em texto, categorias,
-    existência de edição e endereço do PDF. A API usada é interna do site e
-    pode mudar sem aviso.
+Description: Unofficial, thin client for the public search service of the
+    Official Gazette of the State of Pernambuco, Brazil
+    <https://diariooficial.cepe.com.br/diariooficialweb/>. Retrieves the
+    items published in an edition as plain text, the category tree, whether
+    an edition exists on a given date and the address of the edition's PDF.
+    Requests are paced, past editions are cached on disk and the request
+    quota announced by the site is respected. The data belong to 'Companhia
+    Editora de Pernambuco' ('CEPE'), publisher of the gazette; this package is
+    not affiliated with it. Function names, documentation and messages are
+    in Portuguese.
 License: MIT + file LICENSE
+URL: https://strategicprojects.github.io/doepe/r/,
+    https://github.com/StrategicProjects/doepe
+BugReports: https://github.com/StrategicProjects/doepe/issues
 Encoding: UTF-8
 Language: pt-BR
 Depends: R (>= 4.1)
 Imports:
     cli (>= 3.6.0),
-    httr2 (>= 1.0.0),
+    httr2 (>= 1.1.0),
     jsonlite,
     methods,
     tibble,
     tools
 Suggests:
+    knitr,
+    rmarkdown,
     testthat (>= 3.0.0),
     withr
+VignetteBuilder: knitr
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
 Config/roxygen2/version: 8.0.0

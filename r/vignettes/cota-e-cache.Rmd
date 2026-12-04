@@ -1,0 +1,132 @@
+---
+title: "Cota do site, cache e funcionamento"
+output: rmarkdown::html_vignette
+resource_files:
+  - figures/funcionamento.svg
+  - figures/arquitetura.svg
+vignette: >
+  %\VignetteIndexEntry{Cota do site, cache e funcionamento}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+## Como uma consulta acontece
+
+```{r, echo = FALSE, eval = TRUE, out.width = "100%", fig.alt = "Fluxo de uma consulta de matérias: cache em disco, ritmo, site do diário, validação e resultado."}
+knitr::include_graphics("figures/funcionamento.svg")
+```
+
+1. **Cache.** Se a edição é de um dia anterior a hoje e já foi baixada, ela é
+   lida do disco e nenhuma requisição é feita.
+2. **Ritmo.** Caso contrário, a requisição espera a sua vez: uma a cada 2
+   segundos (`httr2::req_throttle()`).
+3. **Site.** A resposta chega em JSON. Se a cota acabou, o site responde 429 e
+   diz quanto esperar; o pacote espera e tenta de novo
+   (`httr2::req_retry()`).
+4. **Validação.** A resposta é conferida contra os campos esperados. Se o site
+   mudou o formato, o erro diz isso em vez de devolver dados errados.
+5. **Resultado.** As matérias viram um `tibble`.
+
+## A cota do site
+
+O site permite um número limitado de requisições por janela de tempo, com uma
+cota separada para cada tipo de consulta, e informa o saldo em cada resposta.
+Nos testes de dezembro de 2026 os limites eram:
+
+| Consulta | Limite por janela |
+|---|---|
+| matérias (`doe_materias()`) | 50 |
+| existência de edição (`doe_existe_edicao()`) | 100 |
+| última edição (`doe_ultima_edicao()`) | 100 |
+
+O tamanho da janela não é informado. Quando a cota acaba, o site pede uma
+espera; a que observamos foi de 15 minutos.
+
+`doe_cota()` mostra o último saldo visto na sessão, sem fazer requisição:
+
+```{r}
+doe_existe_edicao("2026-12-04")
+doe_cota()
+```
+
+O pacote avisa quando restam 10 requisições ou menos. Ao esgotar, ele espera
+o tempo pedido pelo site e continua sozinho. Só há erro (classe
+`doepe_limite`) se a espera pedida passar do teto ou depois de três
+tentativas.
+
+## Opções
+
+| Opção | Padrão | Efeito |
+|---|---|---|
+| `doepe.intervalo` | `2` | segundos entre requisições |
+| `doepe.espera_maxima` | `1800` | maior espera aceita, em segundos, quando a cota acaba |
+| `doepe.espera_limite` | `60` | espera usada quando o site não diz quanto esperar |
+| `doepe.cache` | pasta do usuário | `FALSE` desliga; um caminho troca a pasta |
+| `doepe.quiet` | `FALSE` | `TRUE` silencia avisos e barras de progresso |
+
+```{r}
+options(doepe.intervalo = 5, doepe.quiet = TRUE)
+```
+
+## O cache
+
+Só edições de dias anteriores a hoje são guardadas: a edição do dia ainda pode
+receber matérias. Cada edição vira um arquivo JSON pequeno.
+
+```{r}
+doe_cache_dir()
+doe_cache_limpar(antes_de = "2026-01-01")   # apaga as edições anteriores a 2026
+doe_cache_limpar()                          # apaga tudo
+```
+
+## Cargas históricas
+
+Com 50 consultas de matérias por janela, uma carga de vários anos leva dias,
+não horas. O caminho é pedir o período e deixar o pacote trabalhar: ele pausa
+quando a cota acaba, retoma sozinho e não repete o que já está em cache. Se a
+sessão for interrompida, basta rodar de novo.
+
+```{r}
+options(doepe.espera_maxima = 3600)
+ano <- doe_materias_periodo("2025-01-01", "2025-12-31", edicao = "normal")
+```
+
+Pedir só a edição normal corta pela metade o número de consultas. Em um dia
+conferido que só teve edição extra (15/11/2026), a consulta normal já trouxe a
+matéria da extra; ainda não foi conferido um dia com as duas edições.
+
+## Erros
+
+Os erros têm classe própria, para uso com `tryCatch()`:
+
+| Classe | Quando |
+|---|---|
+| `doepe_limite` | cota esgotada e espera acima do teto |
+| `doepe_bloqueado` | o site recusou a requisição (403); não é repetida |
+| `doepe_formato` | a resposta não tem o formato esperado |
+| `doepe_http` | outro erro HTTP |
+| `doepe_data` | data não reconhecida |
+
+Todos herdam de `doepe_erro`.
+
+```{r}
+tryCatch(
+  doe_materias("2026-12-04"),
+  doepe_limite = function(e) message("cota esgotada; tente mais tarde")
+)
+```
+
+## Arquitetura
+
+```{r, echo = FALSE, eval = TRUE, out.width = "100%", fig.alt = "Arquitetura: um contrato comum lido pelos pacotes R e Python, que consultam a API do diário e os arquivos e guardam edições em cache."}
+knitr::include_graphics("figures/arquitetura.svg")
+```
+
+O pacote R e o pacote Python de mesmo nome leem o mesmo contrato, um arquivo
+JSON com os endereços da consulta, o formato de cada parâmetro e os campos
+esperados em cada resposta. Quando o site muda um endereço, a correção é feita
+nesse arquivo e vale para os dois.

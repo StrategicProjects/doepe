@@ -216,3 +216,18 @@ test_that("periodo junta os dias", {
   expect_equal(nrow(m), 6)
   expect_s3_class(m, "tbl_df")
 })
+
+test_that("limpeza do cache", {
+  pasta <- withr::local_tempdir()
+  withr::local_options(list(doepe.intervalo = 0, doepe.cache = pasta, doepe.quiet = TRUE))
+  httr2::local_mocked_responses(falso(list("buscarDiario?" = amostra("materias.json")))$mock)
+  doe_materias("2023-03-15", edicao = "normal")
+  doe_materias("2024-03-15", edicao = "normal")
+  expect_equal(doe_cache_dir(), pasta)
+  expect_equal(doe_cache_limpar(antes_de = "2024-01-01"), 1L)
+  expect_true(file.exists(file.path(pasta, "1", "2024-03-15.json")))
+  expect_equal(doe_cache_limpar(), 1L)
+  withr::local_options(list(doepe.cache = FALSE))
+  expect_null(doe_cache_dir())
+  expect_equal(doe_cache_limpar(), 0L)
+})

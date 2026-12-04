@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 231" width="200" height="231" role="img" aria-label="doepe">
+  <title>doepe</title>
+  <!-- hexágono: fundo e borda -->
+  <polygon points="100,3 197,59 197,172 100,228 3,172 3,59" fill="#2d3142" stroke="#739fdf" stroke-width="6" stroke-linejoin="round"/>
+  <!-- página do diário -->
+  <rect x="62" y="30" width="76" height="98" rx="5" fill="#f5f5f5"/>
+  <rect x="62" y="30" width="76" height="17" rx="5" fill="#739fdf"/>
+  <rect x="62" y="40" width="76" height="7" fill="#739fdf"/>
+  <!-- duas colunas de texto; as linhas em destaque são as matérias encontradas -->
+  <g stroke-linecap="round" stroke-width="3.2" fill="none">
+    <g stroke="#bfc0c0">
+      <path d="M70 58h26M70 66h26M70 90h26M70 98h20M70 114h26"/>
+      <path d="M104 58h26M104 82h26M104 90h18M104 106h26M104 114h22"/>
+    </g>
+    <g stroke="#739fdf">
+      <path d="M70 74h26M70 82h16M70 106h26"/>
+      <path d="M104 66h26M104 74h14M104 98h26"/>
+    </g>
+  </g>
+  <!-- nome -->
+  <text x="100" y="170" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="40" font-weight="700" letter-spacing="-1" fill="#f5f5f5">doepe</text>
+  <text x="100" y="188" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="8" letter-spacing="0.8" fill="#739fdf">DIÁRIO OFICIAL PE</text>
+</svg>

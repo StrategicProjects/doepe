@@ -16,3 +16,6 @@ separada para cada endereço (vimos 50 para as matérias e 100 para as
 demais consultas), e informa o saldo nos cabeçalhos da resposta. Esta
 função devolve o último saldo visto nesta sessão, sem fazer requisição.
 }
+\examples{
+doe_cota()
+}

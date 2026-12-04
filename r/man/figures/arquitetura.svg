@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="766.8" height="344.4" viewBox="0 0 766.8 344.4" font-family="sans-serif" font-size="14.666667" fill="none">
+<g id="s6">
+<rect x="265.2" y="15" width="201.6" height="187.2" rx="9.6" fill="#ececec" stroke="#d9dadf" stroke-width="1.2"/>
+</g>
+<g id="s0">
+<rect x="15.6" y="91.8" width="144" height="52.8" rx="5.76" fill="#f1e7e4" stroke="#bf4520" stroke-width="1.866667"/>
+</g>
+<g id="s1">
+<text font-size="11pt" stroke-width="0.266667" fill="#2d3142" x="87.6" y="117.906667" text-anchor="middle">spec/api.json</text>
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#2d3142" x="87.6" y="132.573333" text-anchor="middle">contrato comum</text>
+</g>
+<g id="s2">
+<rect x="294" y="48.6" width="144" height="52.8" rx="5.76" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+</g>
+<g id="s3">
+<text font-size="11pt" stroke-width="0.266667" fill="#2d3142" x="366" y="74.706667" text-anchor="middle">doepe (R)</text>
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#2d3142" x="366" y="89.373333" text-anchor="middle">httr2 · tibble · cli</text>
+</g>
+<g id="s4">
+<rect x="294" y="135" width="144" height="52.8" rx="5.76" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+</g>
+<g id="s5">
+<text font-size="11pt" stroke-width="0.266667" fill="#2d3142" x="366" y="161.106667" text-anchor="middle">doepe (Python)</text>
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#2d3142" x="366" y="175.773333" text-anchor="middle">stdlib · logging</text>
+</g>
+<g id="s7">
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#5a6580" x="280.278442" y="34.639775" text-anchor="start">PACOTES</text>
+</g>
+<g id="s8">
+<rect x="577.2" y="48.6" width="172.8" height="52.8" rx="5.76" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5.6,4"/>
+</g>
+<g id="s9">
+<text font-size="11pt" stroke-width="0.266667" fill="#5a6580" x="663.6" y="74.706667" text-anchor="middle">API do Diário</text>
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#5a6580" x="663.6" y="89.373333" text-anchor="middle">JSON · cota por janela</text>
+</g>
+<g id="s10">
+<rect x="577.2" y="135" width="172.8" height="52.8" rx="5.76" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5.6,4"/>
+</g>
+<g id="s11">
+<text font-size="11pt" stroke-width="0.266667" fill="#5a6580" x="663.6" y="161.106667" text-anchor="middle">Arquivos</text>
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#5a6580" x="663.6" y="175.773333" text-anchor="middle">PDF e capa</text>
+</g>
+<g id="s12">
+<rect x="294" y="274.2" width="144" height="52.8" rx="5.76" fill="#ececec" stroke="#4f5d75" stroke-width="1.2"/>
+</g>
+<g id="s13">
+<text font-size="11pt" stroke-width="0.266667" fill="#2d3142" x="366" y="300.306667" text-anchor="middle">Cache em disco</text>
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#2d3142" x="366" y="314.973333" text-anchor="middle">edições passadas</text>
+</g>
+<g id="s14">
+<line x1="159.6" y1="118.2" x2="262.374717" y2="118.2" stroke="#bf4520" stroke-width="1.866667"/>
+<polygon stroke-width="0" points="255.6,114.84 265.2,118.2 255.6,121.56" fill="#bf4520"/>
+</g>
+<g id="s15">
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#5a6580" x="212.4" y="114.093333" text-anchor="middle">lido ao rodar</text>
+</g>
+<g id="s16">
+<line x1="466.8" y1="75" x2="575.383747" y2="75" stroke="#4f5d75" stroke-width="1.2"/>
+<polygon stroke-width="0" points="567.6,71.64 577.2,75 567.6,78.36" fill="#4f5d75"/>
+</g>
+<g id="s17">
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#5a6580" x="522" y="70.893333" text-anchor="middle">matérias</text>
+</g>
+<g id="s18">
+<line x1="466.8" y1="161.4" x2="575.383747" y2="161.4" stroke="#4f5d75" stroke-width="1.2"/>
+<polygon stroke-width="0" points="567.6,158.04 577.2,161.4 567.6,164.76" fill="#4f5d75"/>
+</g>
+<g id="s19">
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#5a6580" x="522" y="157.293333" text-anchor="middle">PDF</text>
+</g>
+<g id="s20">
+<line x1="366" y1="202.2" x2="366" y2="272.383747" stroke="#4f5d75" stroke-width="1.2"/>
+<polygon stroke-width="0" points="369.36,264.6 366,274.2 362.64,264.6" fill="#4f5d75"/>
+</g>
+<g id="s21">
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#5a6580" x="373.466667" y="241.588" text-anchor="start">grava e relê</text>
+</g>
+</svg>

@@ -10,7 +10,7 @@ import doepe
 from doepe.cliente import SPEC
 
 RAIZ = Path(__file__).resolve().parents[2]
-AMOSTRAS = RAIZ / "spec" / "fixtures"
+AMOSTRAS = Path(__file__).resolve().parent / "fixtures"
 
 
 class Falso:
@@ -37,6 +37,9 @@ def amostra(nome):
     return (AMOSTRAS / nome).read_bytes()
 
 
+@pytest.mark.skipif(
+    not (RAIZ / "spec" / "api.json").exists(), reason="fora do repositório completo"
+)
 def test_spec_do_pacote_igual_a_fonte():
     assert SPEC == json.loads((RAIZ / "spec" / "api.json").read_text("utf-8"))
 
@@ -193,3 +196,14 @@ def test_espera_longa_demais_desiste_sem_dormir():
         c.materias("2026-12-04", edicao="normal")
     assert len(falso.urls) == 1 and e.value.retry_after == 5000
     assert c.cota["buscarDiario"]["restante"] == 0
+
+
+def test_limpar_cache(tmp_path):
+    falso = Falso({"buscarDiario?": amostra("materias.json")})
+    c = doepe.Cliente(intervalo=0, cache=tmp_path, _buscar=falso)
+    c.materias("2023-03-15", edicao="normal")
+    c.materias("2024-03-15", edicao="normal")
+    assert c.limpar_cache(antes_de="2024-01-01") == 1
+    assert (tmp_path / "1" / "2024-03-15.json").exists()
+    assert c.limpar_cache() == 1
+    assert doepe.Cliente(cache=False).limpar_cache() == 0

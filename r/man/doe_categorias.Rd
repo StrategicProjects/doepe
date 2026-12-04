@@ -15,3 +15,8 @@ Um \code{tibble} com \code{id}, \code{nome}, \code{id_pai}, \code{nome_pai} e \c
 \description{
 Categorias (órgãos) de um diário
 }
+\examples{
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
+doe_categorias()
+\dontshow{\}) # examplesIf}
+}

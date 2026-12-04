@@ -1,0 +1,125 @@
+---
+title: "Primeiros passos"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Primeiros passos}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+O `doepe` consulta o Diário Oficial do Estado de Pernambuco e devolve as
+matérias de uma edição já em texto, sem leitura de PDF. É um cliente não
+oficial: usa a mesma consulta pública que a página do diário usa, e essa
+consulta pode mudar sem aviso.
+
+> **Aviso.** Os dados são da [Companhia Editora de Pernambuco (CEPE)](https://www.cepe.com.br/),
+> responsável pelo [Diário Oficial do Estado](https://diariooficial.cepe.com.br/diariooficialweb/).
+> Este pacote apenas consulta o serviço público do diário; não é oficial, não tem vínculo
+> com a CEPE e não altera nem substitui a publicação original, que é a fonte válida.
+
+Os exemplos desta vinheta não são executados na construção do pacote, porque
+dependem da rede e gastam a cota de requisições do site.
+
+## As matérias de um dia
+
+```{r}
+library(doepe)
+
+m <- doe_materias("2026-12-04")
+m
+```
+
+O resultado é um `tibble` com uma linha por matéria:
+
+| Coluna | Conteúdo |
+|---|---|
+| `codigo` | identificador da matéria no sistema do diário |
+| `data` | data da edição |
+| `diario` | código do diário (1 = Diário Oficial do Estado) |
+| `categoria` | caminho da categoria, por exemplo `Secretarias de Estado > Fazenda` |
+| `codigo_categoria`, `codigo_categoria_pai` | códigos da categoria e da categoria acima dela |
+| `titulo`, `subtitulo` | quando a matéria tem |
+| `texto` | texto completo |
+| `resumo` | começo do texto |
+| `extra` | `TRUE` se a matéria veio da consulta da edição extra |
+
+A data pode ser um `Date` ou texto em `"AAAA-MM-DD"` ou `"DD/MM/AAAA"`. Dia sem
+edição devolve uma tabela com zero linhas, não um erro.
+
+## Edição normal e edição extra
+
+Por padrão vêm as duas edições do dia, sem repetir matéria. Para pedir só uma:
+
+```{r}
+doe_materias("2026-12-04", edicao = "normal")
+doe_materias("2026-11-15", edicao = "extra")
+```
+
+`edicao = "todas"` custa duas requisições por dia ainda não guardado em cache;
+`"normal"` ou `"extra"` custam uma.
+
+## Filtrar
+
+`doe_filtrar()` procura termos no título e no texto e trechos no nome da
+categoria. A comparação ignora maiúsculas e acentos.
+
+```{r}
+doe_filtrar(m, texto = c("condepe", "fidem"))
+doe_filtrar(m, categoria = "governo do estado")
+doe_filtrar(m, texto = "exonerar", categoria = "governo do estado")
+```
+
+Como o resultado é um `tibble`, o restante do trabalho segue com as ferramentas
+de sempre:
+
+```{r}
+table(sub(" > .*", "", m$categoria))
+```
+
+## Um período
+
+```{r}
+semana <- doe_materias_periodo("2026-11-30", "2026-12-04")
+```
+
+Uma barra de progresso acompanha o andamento. Antes de pedir um período longo,
+leia a vinheta sobre cota e cache: o site limita o número de consultas.
+
+## Há edição? Qual foi a última?
+
+```{r}
+doe_existe_edicao("2026-12-04")
+doe_existe_edicao("2026-11-15", extra = TRUE)
+doe_ultima_edicao()
+```
+
+## Categorias e diários
+
+```{r}
+doe_categorias()
+doe_diarios()
+```
+
+O sistema hospeda outros diários além do estadual. O pacote foi conferido só
+com o diário `1`.
+
+## O PDF da edição
+
+O PDF completo e a imagem da capa têm endereço fixo:
+
+```{r}
+doe_url_pdf("2026-12-04")
+doe_url_capa("2026-12-04")
+doe_baixar_pdf("2026-12-04", tempdir())
+```
+
+## Limites conhecidos
+
+- A versão eletrônica começa em 2019, e os primeiros meses podem estar incompletos.
+- Tabelas chegam achatadas no texto.
+- As matérias trazem nomes de pessoas. São atos públicos, mas quem montar uma
+  base consultável por pessoa responde pela finalidade desse uso.

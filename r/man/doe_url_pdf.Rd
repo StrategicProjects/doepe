@@ -22,3 +22,7 @@ Um endereço (texto).
 \description{
 Endereço do PDF e da capa de uma edição
 }
+\examples{
+doe_url_pdf("2026-12-04")
+doe_url_capa("2026-12-04")
+}

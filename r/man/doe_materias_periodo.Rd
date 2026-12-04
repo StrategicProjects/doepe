@@ -26,3 +26,8 @@ Um \code{tibble} como o de \code{\link[=doe_materias]{doe_materias()}}.
 \description{
 Consulta as edições de todos os dias entre duas datas (inclusive).
 }
+\examples{
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
+doe_materias_periodo("2026-12-01", "2026-12-04", edicao = "normal")
+\dontshow{\}) # examplesIf}
+}

@@ -1,0 +1,7 @@
+:root {
+  --md-primary-fg-color: #2d3142;
+  --md-primary-fg-color--light: #4f5d75;
+  --md-primary-fg-color--dark: #22263a;
+  --md-accent-fg-color: #2e5aa8;
+}
+.md-typeset img.diagrama { width: 100%; background: #f5f5f5; border-radius: 6px; padding: 8px; }

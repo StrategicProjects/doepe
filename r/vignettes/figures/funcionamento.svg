@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="818.085484" height="191.653226" viewBox="0 0 818.085484 191.653226" font-family="sans-serif" font-size="14.666667" fill="none">
+<g id="s0">
+<rect x="14.237097" y="13.689516" width="148.941936" height="48.187097" rx="5.256774" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+</g>
+<g id="s1">
+<text font-size="10.038978pt" stroke-width="0.266667" fill="#2d3142" x="88.708065" y="37.515358" text-anchor="middle">doe_materias()</text>
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#2d3142" x="88.708065" y="50.900663" text-anchor="middle">Cliente.materias()</text>
+</g>
+<g id="s2">
+<rect x="233.269355" y="13.689516" width="131.419355" height="48.187097" rx="5.256774" fill="#ececec" stroke="#4f5d75" stroke-width="1.2"/>
+</g>
+<g id="s3">
+<text font-size="10.038978pt" stroke-width="0.266667" fill="#2d3142" x="298.979032" y="37.515358" text-anchor="middle">Cache em disco</text>
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#2d3142" x="298.979032" y="50.900663" text-anchor="middle">dia já baixado?</text>
+</g>
+<g id="s4">
+<rect x="443.540323" y="13.689516" width="131.419355" height="48.187097" rx="5.256774" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+</g>
+<g id="s5">
+<text font-size="10.038978pt" stroke-width="0.266667" fill="#2d3142" x="509.25" y="37.515358" text-anchor="middle">Ritmo</text>
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#2d3142" x="509.25" y="50.900663" text-anchor="middle">1 a cada 2 s</text>
+</g>
+<g id="s6">
+<rect x="671.333871" y="13.689516" width="131.419355" height="48.187097" rx="5.256774" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5.110753,3.650538"/>
+</g>
+<g id="s7">
+<text font-size="10.038978pt" stroke-width="0.266667" fill="#5a6580" x="737.043549" y="37.515358" text-anchor="middle">Site do Diário</text>
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#5a6580" x="737.043549" y="50.900663" text-anchor="middle">cota por janela</text>
+</g>
+<g id="s8">
+<rect x="671.333871" y="127.58629" width="131.419355" height="48.187097" rx="5.256774" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+</g>
+<g id="s9">
+<text font-size="10.038978pt" stroke-width="0.266667" fill="#2d3142" x="737.043549" y="151.412133" text-anchor="middle">Validação</text>
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#2d3142" x="737.043549" y="164.797437" text-anchor="middle">campos do contrato</text>
+</g>
+<g id="s10">
+<rect x="224.508065" y="127.58629" width="148.941936" height="48.187097" rx="5.256774" fill="#f1e7e4" stroke="#bf4520" stroke-width="1.866667"/>
+</g>
+<g id="s11">
+<text font-size="10.038978pt" stroke-width="0.266667" fill="#2d3142" x="298.979032" y="151.412133" text-anchor="middle">Matérias</text>
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#2d3142" x="298.979032" y="164.797437" text-anchor="middle">tibble · list[Materia]</text>
+</g>
+<g id="s12">
+<line x1="163.179032" y1="37.783065" x2="231.453102" y2="37.783065" stroke="#4f5d75" stroke-width="1.2"/>
+<polygon stroke-width="0" points="224.508065,34.716613 233.269355,37.783065 224.508065,40.849516" fill="#4f5d75"/>
+</g>
+<g id="s13">
+<line x1="364.68871" y1="37.783065" x2="441.72407" y2="37.783065" stroke="#4f5d75" stroke-width="1.2"/>
+<polygon stroke-width="0" points="434.779032,34.716613 443.540323,37.783065 434.779032,40.849516" fill="#4f5d75"/>
+</g>
+<g id="s14">
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#5a6580" x="404.114516" y="33.802204" text-anchor="middle">não achou</text>
+</g>
+<g id="s15">
+<line x1="574.959678" y1="27.269516" x2="669.517618" y2="27.269516" stroke="#4f5d75" stroke-width="1.2"/>
+<polygon stroke-width="0" points="662.572581,24.203065 671.333871,27.269516 662.572581,30.335968" fill="#4f5d75"/>
+</g>
+<g id="s16">
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#5a6580" x="623.146774" y="23.288656" text-anchor="middle">GET</text>
+</g>
+<g id="s17">
+<line x1="671.333871" y1="48.296613" x2="576.775931" y2="48.296613" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5.110753,3.650538"/>
+<polygon stroke-width="0" points="583.720968,51.363065 574.959678,48.296613 583.720968,45.230161" fill="#4f5d75"/>
+</g>
+<g id="s18">
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#5a6580" x="623.146774" y="61.902167" text-anchor="middle">429: espera</text>
+</g>
+<g id="s19">
+<line x1="737.043549" y1="61.876613" x2="737.043549" y2="125.770037" stroke="#4f5d75" stroke-width="1.2"/>
+<polygon stroke-width="0" points="740.11,118.825 737.043549,127.58629 733.977097,118.825" fill="#4f5d75"/>
+</g>
+<g id="s20">
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#5a6580" x="744.09086" y="97.823457" text-anchor="start">JSON</text>
+</g>
+<g id="s21">
+<line x1="671.333871" y1="151.679839" x2="376.275283" y2="151.679839" stroke="#bf4520" stroke-width="1.866667"/>
+<polygon stroke-width="0" points="382.21129,154.74629 373.45,151.679839 382.21129,148.613387" fill="#bf4520"/>
+</g>
+<g id="s22">
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#5a6580" x="522.391936" y="147.698979" text-anchor="middle">valida e converte</text>
+</g>
+<g id="s23">
+<line x1="298.979032" y1="61.876613" x2="298.979032" y2="125.770037" stroke="#4f5d75" stroke-width="1.2"/>
+<polygon stroke-width="0" points="302.045484,118.825 298.979032,127.58629 295.912581,118.825" fill="#4f5d75"/>
+</g>
+<g id="s24">
+<text font-size="7.7pt" font-family="monospace" stroke-width="0.266667" fill="#5a6580" x="306.026344" y="97.823457" text-anchor="start">achou</text>
+</g>
+</svg>

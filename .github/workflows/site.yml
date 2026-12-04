@@ -1,0 +1,66 @@
+name: Site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # página de entrada
+      - run: |
+          mkdir -p _site
+          cp site-raiz/index.html _site/index.html
+          cp logos/logo-r.svg logos/logo-python.svg _site/
+
+      # site do pacote Python
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - working-directory: python
+        run: |
+          pip install -e ".[docs]"
+          mkdocs build --strict --site-dir ../_site/python
+
+      # site do pacote R
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          working-directory: r
+          extra-packages: any::pkgdown, local::.
+          needs: website
+      - working-directory: r
+        run: pkgdown::build_site_github_pages(new_process = FALSE, install = FALSE, dest_dir = "../_site/r")
+        shell: Rscript {0}
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publicar:
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

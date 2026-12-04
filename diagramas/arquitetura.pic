@@ -1,0 +1,20 @@
+# Arquitetura do doepe: um contrato comum, dois pacotes, o site e seus arquivos.
+margin = 0.15
+
+# contrato (focal) à esquerda
+Spec: focal("spec/api.json" "contrato comum" mono small)
+
+# os dois pacotes, num grupo
+R:  node("doepe (R)" "httr2 · tibble · cli" mono small, at Spec + (2.9, 0.45))
+Py: node("doepe (Python)" "stdlib · logging" mono small, at Spec + (2.9, -0.45))
+group("PACOTES", wid 2.1 ht 1.95 at (R.x, Spec.y + 0.1) behind R)
+
+# o que os pacotes consultam e onde guardam
+Api:   ext("API do Diário" "JSON · cota por janela" mono small, wid 1.8 at (R.x + 3.1, R.y))
+S3:    ext("Arquivos" "PDF e capa" mono small, wid 1.8 at (Py.x + 3.1, Py.y))
+Cache: store("Cache em disco" "edições passadas" mono small, at (R.x, Spec.y - 1.9))
+
+flowhot(Spec.e, (R.x - 1.05, Spec.y), "lido ao rodar")
+flow((R.x + 1.05, R.y), Api.w, "matérias")
+flow((Py.x + 1.05, Py.y), S3.w, "PDF")
+flow((R.x, Spec.y - 0.875), Cache.n, "grava e relê")

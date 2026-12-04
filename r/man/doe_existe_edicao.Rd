@@ -19,3 +19,9 @@ doe_existe_edicao(data, diario = 1, extra = FALSE)
 \description{
 Há edição na data?
 }
+\examples{
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
+doe_existe_edicao("2026-12-04")
+doe_existe_edicao("2026-11-15", extra = TRUE)
+\dontshow{\}) # examplesIf}
+}

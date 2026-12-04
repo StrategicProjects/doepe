@@ -15,3 +15,8 @@ Um \code{Date}.
 \description{
 Data da última edição publicada
 }
+\examples{
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
+doe_ultima_edicao()
+\dontshow{\}) # examplesIf}
+}

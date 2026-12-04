@@ -19,3 +19,12 @@ As linhas de \code{materias} que casam.
 \description{
 A comparação ignora maiúsculas e acentos. Com vários termos, basta um casar.
 }
+\examples{
+m <- data.frame(
+  titulo = c("Portaria", NA),
+  texto = c("Designar servidor da Agência CONDEPE/FIDEM", "Aviso de licitação"),
+  categoria = c("Secretarias de Estado > Planejamento", "Licitações e Contratos > UPE")
+)
+doe_filtrar(m, texto = "condepe")
+doe_filtrar(m, categoria = "licitacoes")
+}

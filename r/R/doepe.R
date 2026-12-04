@@ -202,6 +202,45 @@ dir_cache <- function() {
   if (is.character(op)) op else tools::R_user_dir("doepe", "cache")
 }
 
+#' Pasta e limpeza do cache
+#'
+#' Edições de dias anteriores a hoje são guardadas em disco para não gastar a
+#' cota do site duas vezes. `doe_cache_dir()` diz onde; `doe_cache_limpar()`
+#' apaga os arquivos guardados.
+#'
+#' A pasta padrão é a de cache do usuário para o pacote
+#' (`tools::R_user_dir("doepe", "cache")`). `options(doepe.cache = "caminho")`
+#' troca a pasta e `options(doepe.cache = FALSE)` desliga o cache.
+#'
+#' @param antes_de Se informada, apaga só as edições anteriores a essa data.
+#' @return `doe_cache_dir()` devolve o caminho da pasta (ou `NULL` com o cache
+#'   desligado). `doe_cache_limpar()` devolve, de forma invisível, o número de
+#'   arquivos apagados.
+#' @examples
+#' doe_cache_dir()
+#' @examplesIf interactive()
+#' doe_cache_limpar(antes_de = "2026-01-01")
+#' @export
+doe_cache_dir <- function() {
+  dir_cache()
+}
+
+#' @rdname doe_cache_dir
+#' @export
+doe_cache_limpar <- function(antes_de = NULL) {
+  pasta <- dir_cache()
+  if (is.null(pasta) || !dir.exists(pasta)) return(invisible(0L))
+  arquivos <- list.files(pasta, pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}E?[.]json$",
+                         recursive = TRUE, full.names = TRUE)
+  if (!is.null(antes_de)) {
+    dias <- as.Date(substr(basename(arquivos), 1, 10))
+    arquivos <- arquivos[dias < como_data(antes_de)]
+  }
+  apagados <- sum(file.remove(arquivos))
+  informar(paste0(apagados, " arquivo(s) apagado(s) do cache"))
+  invisible(apagados)
+}
+
 #' Matérias publicadas num dia
 #'
 #' Devolve as matérias publicadas na data, em texto. Dia sem edição devolve
@@ -225,11 +264,9 @@ dir_cache <- function() {
 #' @return Um `tibble` com `codigo`, `data`, `diario`, `categoria`,
 #'   `codigo_categoria`, `codigo_categoria_pai`, `titulo`, `subtitulo`,
 #'   `texto`, `resumo` e `extra` (de qual consulta a matéria veio).
-#' @examples
-#' \dontrun{
+#' @examplesIf interactive()
 #' m <- doe_materias("2026-12-04")
 #' doe_filtrar(m, texto = "condepe")
-#' }
 #' @export
 doe_materias <- function(data, diario = 1, edicao = c("todas", "normal", "extra")) {
   edicao <- match.arg(edicao)
@@ -280,6 +317,8 @@ uma_edicao <- function(dia, diario, extra) {
 #' @param inicio,fim Datas, como em [doe_materias()].
 #' @inheritParams doe_materias
 #' @return Um `tibble` como o de [doe_materias()].
+#' @examplesIf interactive()
+#' doe_materias_periodo("2026-12-01", "2026-12-04", edicao = "normal")
 #' @export
 doe_materias_periodo <- function(inicio, fim, diario = 1, edicao = c("todas", "normal", "extra")) {
   edicao <- match.arg(edicao)
@@ -299,6 +338,8 @@ doe_materias_periodo <- function(inicio, fim, diario = 1, edicao = c("todas", "n
 #'
 #' @inheritParams doe_materias
 #' @return Um `tibble` com `id`, `nome`, `id_pai`, `nome_pai` e `ativo`.
+#' @examplesIf interactive()
+#' doe_categorias()
 #' @export
 doe_categorias <- function(diario = 1) {
   bruto <- consultar("categorias", diario = diario)
@@ -320,6 +361,8 @@ doe_categorias <- function(diario = 1) {
 #'
 #' @return Um `tibble` com `endereco`, `limite`, `restante` e `em` (quando foi
 #'   visto); zero linhas se o site ainda não informou.
+#' @examples
+#' doe_cota()
 #' @export
 doe_cota <- function() {
   cota <- .estado$cota
@@ -336,6 +379,9 @@ doe_cota <- function() {
 #' @inheritParams doe_materias
 #' @param extra Se `TRUE`, pergunta pela edição extra.
 #' @return `TRUE` ou `FALSE`.
+#' @examplesIf interactive()
+#' doe_existe_edicao("2026-12-04")
+#' doe_existe_edicao("2026-11-15", extra = TRUE)
 #' @export
 doe_existe_edicao <- function(data, diario = 1, extra = FALSE) {
   consultar(if (extra) "existe_extra" else "existe_edicao", como_data(data), diario)
@@ -345,6 +391,8 @@ doe_existe_edicao <- function(data, diario = 1, extra = FALSE) {
 #'
 #' @inheritParams doe_materias
 #' @return Um `Date`.
+#' @examplesIf interactive()
+#' doe_ultima_edicao()
 #' @export
 doe_ultima_edicao <- function(diario = 1) {
   consultar("ultima_edicao", diario = diario)
@@ -353,6 +401,8 @@ doe_ultima_edicao <- function(diario = 1) {
 #' Diários hospedados no sistema
 #'
 #' @return Um `tibble` com `codigo` e `nome`.
+#' @examplesIf interactive()
+#' doe_diarios()
 #' @export
 doe_diarios <- function() {
   bruto <- consultar("diarios")
@@ -376,6 +426,9 @@ url_arquivo <- function(tipo, data, diario, extra) {
 #' @inheritParams doe_materias
 #' @param extra Se `TRUE`, endereço da edição extra.
 #' @return Um endereço (texto).
+#' @examples
+#' doe_url_pdf("2026-12-04")
+#' doe_url_capa("2026-12-04")
 #' @export
 doe_url_pdf <- function(data, diario = 1, extra = FALSE) {
   url_arquivo("pdf", data, diario, extra)
@@ -391,10 +444,12 @@ doe_url_capa <- function(data, diario = 1, extra = FALSE) {
 #'
 #' @inheritParams doe_materias
 #' @inheritParams doe_url_pdf
-#' @param destino Pasta ou nome de arquivo.
+#' @param destino Pasta ou nome do arquivo onde gravar o PDF.
 #' @return O caminho do arquivo gravado, de forma invisível.
+#' @examplesIf interactive()
+#' doe_baixar_pdf("2026-12-04", tempdir())
 #' @export
-doe_baixar_pdf <- function(data, destino = ".", diario = 1, extra = FALSE) {
+doe_baixar_pdf <- function(data, destino, diario = 1, extra = FALSE) {
   url <- doe_url_pdf(data, diario, extra)
   if (dir.exists(destino)) destino <- file.path(destino, basename(url))
   resp <- requisitar(url)
@@ -419,6 +474,14 @@ normalizar <- function(x) {
 #' @param texto Um ou mais termos procurados no título e no texto.
 #' @param categoria Trecho do nome da categoria (por exemplo `"fazenda"`).
 #' @return As linhas de `materias` que casam.
+#' @examples
+#' m <- data.frame(
+#'   titulo = c("Portaria", NA),
+#'   texto = c("Designar servidor da Agência CONDEPE/FIDEM", "Aviso de licitação"),
+#'   categoria = c("Secretarias de Estado > Planejamento", "Licitações e Contratos > UPE")
+#' )
+#' doe_filtrar(m, texto = "condepe")
+#' doe_filtrar(m, categoria = "licitacoes")
 #' @export
 doe_filtrar <- function(materias, texto = NULL, categoria = NULL) {
   fica <- rep(TRUE, nrow(materias))

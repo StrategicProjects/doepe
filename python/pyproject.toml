@@ -5,20 +5,45 @@ build-backend = "hatchling.build"
 [project]
 name = "doepe"
 version = "0.1.0"
-description = "Cliente fino, não oficial, da consulta pública do Diário Oficial do Estado de Pernambuco"
+description = "Cliente não oficial da consulta pública do Diário Oficial do Estado de Pernambuco"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "André Leite" }]
+keywords = ["diário oficial", "pernambuco", "cepe", "dados abertos", "governo"]
 dependencies = []
 classifiers = [
-  "Programming Language :: Python :: 3",
-  "Natural Language :: Portuguese (Brazilian)",
+  "Development Status :: 4 - Beta",
   "Intended Audience :: Science/Research",
+  "Intended Audience :: Developers",
+  "Natural Language :: Portuguese (Brazilian)",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Scientific/Engineering :: Information Analysis",
+  "Typing :: Typed",
 ]
+
+[project.urls]
+Documentation = "https://strategicprojects.github.io/doepe/python/"
+Repository = "https://github.com/StrategicProjects/doepe"
+Issues = "https://github.com/StrategicProjects/doepe/issues"
+Changelog = "https://github.com/StrategicProjects/doepe/blob/main/python/CHANGELOG.md"
+
+[project.optional-dependencies]
+test = ["pytest>=7.0"]
+docs = ["mkdocs-material>=9.5", "mkdocstrings[python]>=0.24"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/doepe"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "CHANGELOG.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

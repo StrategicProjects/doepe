@@ -1,0 +1,90 @@
+---
+title: "Monitorar o diário: três exemplos"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Monitorar o diário: três exemplos}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+O pacote baixa e filtra; a interpretação do texto fica com quem usa. Estes
+exemplos mostram o caminho para três usos comuns. Nenhum é executado na
+construção do pacote.
+
+## 1. Menções a um órgão
+
+Uma rotina diária que guarda as matérias em que um órgão é citado:
+
+```{r}
+library(doepe)
+
+dia <- doe_ultima_edicao()
+m <- doe_materias(dia)
+citacoes <- doe_filtrar(m, texto = c("condepe", "fidem"))
+
+citacoes[, c("data", "categoria", "titulo")]
+```
+
+O filtro ignora acentos e maiúsculas, então `"condepe"` casa com
+`"CONDEPE/FIDEM"`. Para ver o trecho em que o termo aparece:
+
+```{r}
+trecho <- function(texto, termo, largura = 120) {
+  pos <- regexpr(termo, texto, ignore.case = TRUE)
+  substr(texto, pmax(pos - largura, 1), pos + largura)
+}
+trecho(citacoes$texto, "condepe")
+```
+
+## 2. Nomeações e exonerações
+
+Os atos da governadora saem numa matéria da categoria `Governo do Estado`,
+num bloco em que cada ato é numerado (`Nº 6292 - Exonerar ...`). Separar os
+atos é um corte de texto:
+
+```{r}
+gov <- doe_filtrar(m, categoria = "governo do estado")
+
+atos <- unlist(strsplit(gov$texto, "(?=Nº \\d+ - )", perl = TRUE))
+atos <- atos[grepl("^Nº \\d+ - ", atos)]
+
+verbo <- sub("^Nº \\d+ - (\\w+).*", "\\1", atos)
+table(verbo)
+
+atos[verbo %in% c("Nomear", "Exonerar")]
+```
+
+Três cuidados:
+
+- Atos de cargo em comissão seguem um padrão fixo. Atos de concurso trazem
+  listas de aprovados que eram tabelas e chegam achatadas no texto.
+- Funções gratificadas saem em portarias das secretarias, com os verbos
+  "designar" e "dispensar", fora da matéria da governadora.
+- A data da edição não é a data do ato: muitos trazem "com efeito retroativo
+  a ...".
+
+## 3. Atos normativos de um tema
+
+Decretos e leis também saem na categoria `Governo do Estado`. Para acompanhar
+um tema ao longo de um período:
+
+```{r}
+periodo <- doe_materias_periodo("2026-11-01", "2026-11-30", edicao = "normal")
+gov <- doe_filtrar(periodo, categoria = "governo do estado")
+
+icms <- doe_filtrar(gov, texto = c("icms", "benefício fiscal", "crédito suplementar"))
+icms[, c("data", "resumo")]
+```
+
+Para períodos longos, veja a vinheta sobre cota e cache.
+
+## Dados pessoais
+
+As matérias trazem nomes, matrículas e às vezes CPF. São atos públicos, e
+estatísticas agregadas (por órgão, por cargo, por período) têm pouco risco.
+Uma base consultável pelo nome da pessoa pede finalidade declarada e cuidado
+com a Lei Geral de Proteção de Dados.

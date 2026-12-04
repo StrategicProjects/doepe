@@ -1,0 +1,55 @@
+url: https://strategicprojects.github.io/doepe/r/
+
+lang: pt
+
+template:
+  bootstrap: 5
+  bslib:
+    primary: "#bf4520"
+    border-radius: 0.5rem
+
+home:
+  title: "doepe: Diário Oficial de Pernambuco em R"
+  description: >
+    Cliente não oficial da consulta pública do Diário Oficial do Estado de
+    Pernambuco: matérias em texto, com ritmo, cota e cache.
+
+navbar:
+  structure:
+    left: [intro, reference, articles, news]
+    right: [search, python, github]
+  components:
+    python:
+      text: Python
+      href: https://strategicprojects.github.io/doepe/python/
+
+articles:
+  - title: Vinhetas
+    navbar: ~
+    contents:
+      - cota-e-cache
+      - monitoramento
+
+reference:
+  - title: Matérias
+    contents:
+      - doe_materias
+      - doe_materias_periodo
+      - doe_filtrar
+  - title: Edições, categorias e diários
+    contents:
+      - doe_existe_edicao
+      - doe_ultima_edicao
+      - doe_categorias
+      - doe_diarios
+  - title: PDF e capa
+    contents:
+      - doe_url_pdf
+      - doe_baixar_pdf
+  - title: Cota e cache
+    contents:
+      - doe_cota
+      - doe_cache_dir
+  - title: Pacote
+    contents:
+      - doepe-package
