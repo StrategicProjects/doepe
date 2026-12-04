@@ -3,7 +3,6 @@
 # spec/api.json, a fonte única compartilhada com o pacote Python).
 
 .estado <- new.env(parent = emptyenv())
-.estado$ultima <- 0
 .estado$cota <- list()
 
 doe_spec <- function() {
@@ -34,7 +33,7 @@ registrar_cota <- function(resp, url) {
   limite <- num("x-ratelimit-limit")
   restante <- num("x-ratelimit-remaining")
   if (is.na(limite) && is.na(restante)) return(invisible())
-  chave <- basename(url)
+  chave <- basename(sub("\\?.*$", "", url))
   anterior <- .estado$cota[[chave]]$restante
   .estado$cota[[chave]] <- list(limite = limite, restante = restante, em = Sys.time())
   if (!is.na(restante) && restante > 0 && restante <= 10 &&
@@ -66,44 +65,62 @@ codificar <- function(tipo, data, diario) {
   )
 }
 
-esperar <- function() {
-  intervalo <- getOption("doepe.intervalo", 2)
-  falta <- intervalo - (as.numeric(Sys.time()) - .estado$ultima)
-  if (falta > 0) Sys.sleep(falta)
-  .estado$ultima <- as.numeric(Sys.time())
-}
-
 user_agent <- function() {
   getOption("doepe.user_agent", "doepe-r/0.1.0 (cliente nao oficial; pesquisa)")
 }
 
-# Faz a requisição com ritmo limitado. 403 não é repetido; 5xx e 429 são, até 3 vezes.
-# No 429 espera o Retry-After do site ou options(doepe.espera_limite), 60 s por padrão;
-# se a espera pedida passar de options(doepe.espera_maxima), 1800 s, desiste com erro.
+# Resposta que vale repetir: 5xx, ou 429 cuja espera pedida cabe no teto de
+# options(doepe.espera_maxima), 1800 s. Também registra a cota de cada tentativa.
+eh_transitorio <- function(resp) {
+  registrar_cota(resp, httr2::resp_url(resp))
+  status <- httr2::resp_status(resp)
+  if (status == 429) {
+    return(espera_429(resp) <= getOption("doepe.espera_maxima", 1800))
+  }
+  status >= 500
+}
+
+# Espera pedida pelo site no 429 (Retry-After) ou options(doepe.espera_limite), 60 s.
+espera_429 <- function(resp) {
+  espera <- suppressWarnings(as.numeric(httr2::resp_header(resp, "Retry-After")))
+  if (length(espera) != 1 || is.na(espera)) getOption("doepe.espera_limite", 60) else espera
+}
+
+# Tempo até a próxima tentativa: no 429, o que o site pede; nos 5xx, NA (usa o backoff).
+espera_apos <- function(resp) {
+  if (httr2::resp_status(resp) != 429) return(NA)
+  espera <- espera_429(resp)
+  if (espera >= 5) {
+    informar(paste0("cota de requisi\u00e7\u00f5es do site esgotada; aguardando ", round(espera), " s"), "aviso")
+  }
+  espera
+}
+
+# Faz a requisição com httr2: req_throttle() dá o ritmo (options(doepe.intervalo), 2 s)
+# e req_retry() repete 5xx e 429 até 3 vezes. 403 não é repetido.
 requisitar <- function(url, params = list()) {
   req <- httr2::request(url)
   if (length(params)) req <- httr2::req_url_query(req, !!!params)
   req <- httr2::req_user_agent(req, user_agent())
   req <- httr2::req_timeout(req, 60)
   req <- httr2::req_error(req, is_error = function(resp) FALSE)
-  for (tentativa in 1:3) {
-    esperar()
-    resp <- httr2::req_perform(req)
-    status <- httr2::resp_status(resp)
-    registrar_cota(resp, url)
-    if ((status < 500 && status != 429) || tentativa == 3) break
-    if (status == 429) {
-      espera <- suppressWarnings(as.numeric(httr2::resp_header(resp, "Retry-After")))
-      if (length(espera) != 1 || is.na(espera)) espera <- getOption("doepe.espera_limite", 60)
-      if (espera > getOption("doepe.espera_maxima", 1800)) break
-      if (espera >= 5) {
-        informar(paste0("cota de requisi\u00e7\u00f5es do site esgotada; aguardando ", round(espera), " s"), "aviso")
-      }
-      Sys.sleep(espera)
-    } else {
-      Sys.sleep(2^tentativa)
-    }
+  intervalo <- getOption("doepe.intervalo", 2)
+  if (intervalo > 0) req <- httr2::req_throttle(req, capacity = 1, fill_time_s = intervalo)
+  req <- httr2::req_retry(
+    req,
+    max_tries = 3,
+    is_transient = eh_transitorio,
+    after = espera_apos,
+    backoff = function(tentativa) 2^tentativa
+  )
+  # O httr2 anuncia cada espera (ritmo e repetição); doepe.quiet silencia isso também.
+  resp <- if (isTRUE(getOption("doepe.quiet", FALSE))) {
+    suppressMessages(httr2::req_perform(req))
+  } else {
+    httr2::req_perform(req)
   }
+  status <- httr2::resp_status(resp)
+  registrar_cota(resp, url)
   if (status == 429) {
     parar("doepe_limite", paste0(
       "o site respondeu 429 (cota de requisi\u00e7\u00f5es esgotada) em ", url,

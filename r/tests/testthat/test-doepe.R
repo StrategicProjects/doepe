@@ -149,13 +149,33 @@ test_that("todas junta as duas edicoes sem repetir", {
   expect_error(doe_materias("2026-12-04", edicao = "outra"))
 })
 
-test_that("limite 429 espera e desiste", {
+test_that("limite 429 vira erro proprio", {
   local_sem_cache()
-  withr::local_options(list(doepe.espera_limite = 0))
   f <- falso(list("buscarDiario?" = 429))
   httr2::local_mocked_responses(f$mock)
   expect_error(doe_materias("2026-12-04", edicao = "normal"), class = "doepe_limite")
-  expect_length(f$urls(), 3)
+})
+
+# As respostas simuladas do httr2 não passam pelo req_retry(); a política de
+# repetição é conferida direto nas funções que o pacote entrega a ele.
+test_that("politica de repeticao: 5xx e 429 dentro do teto", {
+  withr::local_options(list(doepe.quiet = TRUE, doepe.espera_limite = 60, doepe.espera_maxima = 1800))
+  r <- function(status, ...) {
+    httr2::response(status_code = status, url = "https://x/public/buscarDiario?a=1", headers = list(...))
+  }
+  expect_false(eh_transitorio(r(200)))
+  expect_false(eh_transitorio(r(403)))
+  expect_false(eh_transitorio(r(400)))
+  expect_true(eh_transitorio(r(503)))
+  expect_true(eh_transitorio(r(429)))
+  expect_true(eh_transitorio(r(429, "Retry-After" = "918")))
+  expect_false(eh_transitorio(r(429, "Retry-After" = "5000")))
+  expect_equal(espera_apos(r(429, "Retry-After" = "918")), 918)
+  expect_equal(espera_apos(r(429)), 60)
+  expect_true(is.na(espera_apos(r(503))))
+  eh_transitorio(r(429, "x-ratelimit-limit" = "50", "x-ratelimit-remaining" = "0"))
+  cota <- doe_cota()
+  expect_equal(cota$restante[cota$endereco == "buscarDiario"], 0L)
 })
 
 test_that("cache da edicao extra nao guarda o pdf embutido", {

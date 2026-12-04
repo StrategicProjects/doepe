@@ -53,6 +53,8 @@ Instalação local: `devtools::install("r")`.
   continua, até 3 vezes e até o teto de 30 minutos por espera (`espera_maxima` /
   `options(doepe.espera_maxima=)`); acima disso, dá erro. O saldo fica em `Cliente.cota` /
   `doe_cota()`. Uma carga histórica longa leva dias: planeje em lotes e conte com o cache.
+- **Requisições no R:** tudo pelo `httr2`: `req_throttle()` dá o ritmo e `req_retry()`
+  repete 5xx e 429.
 - **Mensagens:** no R saem pelo pacote cli (`options(doepe.quiet = TRUE)` silencia); no
   Python, pelo `logging` padrão, registrador `"doepe"`
   (`logging.basicConfig(level=logging.INFO)` para vê-las).
