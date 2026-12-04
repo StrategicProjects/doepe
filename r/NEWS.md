@@ -1,3 +1,7 @@
+# doepe (development version)
+
+* Hortênsia Nunes Braz de Oliveira joins the authors.
+
 # doepe 0.1.0
 
 * First release.
