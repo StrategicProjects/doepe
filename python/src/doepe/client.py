@@ -19,6 +19,7 @@ import base64
 import json
 import logging
 import os
+import re
 import time
 import unicodedata
 import urllib.error
@@ -37,10 +38,11 @@ SPEC = json.loads(resources.files("doepe").joinpath("api.json").read_text("utf-8
 # logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("doepe")
 
-USER_AGENT = "doepe-python/0.1.1 (unofficial client; research)"
+USER_AGENT = "doepe-python/0.2.0.dev0 (unofficial client; research)"
 
 _EDITIONS = ("all", "regular", "extra")
 _EDITIONS_PT = {"todas": "all", "normal": "regular", "extra": "extra"}
+_HIGHLIGHT = re.compile(r'<span class="highlight">(.*?)</span>', re.S)
 
 
 class DoepeError(Exception):
@@ -106,6 +108,39 @@ class Item:
         """The item as a dictionary, with the date as ISO text."""
         d = asdict(self)
         d["data"] = self.data.isoformat()
+        return d
+
+    def como_dict(self) -> dict:
+        """Portuguese alias of :meth:`as_dict`."""
+        return self.as_dict()
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    """An item found by :meth:`Client.search` (experimental).
+
+    ``codigo`` (identifier of the item), ``data`` (edition date), ``categoria``
+    (name of the category), ``texto`` (excerpts where the term was found, not
+    the full text), ``resumo`` (beginning of the item) and ``termos`` (the
+    words the site matched, as written in the item). For the full text, query
+    the day with :meth:`Client.items` and pick the item by ``codigo``.
+
+    The site matches loosely: a search for "fidem" also returned items with
+    "fiduciária" and "fidedignas". Check ``termos`` before trusting a result.
+    """
+
+    codigo: int
+    data: date
+    categoria: str
+    texto: str
+    resumo: str | None = None
+    termos: tuple[str, ...] = ()
+
+    def as_dict(self) -> dict:
+        """The result as a dictionary, with the date as ISO text."""
+        d = asdict(self)
+        d["data"] = self.data.isoformat()
+        d["termos"] = list(self.termos)
         return d
 
     def como_dict(self) -> dict:
@@ -181,9 +216,18 @@ def filtrar(
     return filter_items(materias, texto, categoria)
 
 
-def _fetch_urllib(url: str, user_agent: str, timeout: float) -> tuple[bytes, dict]:
+def _fetch_urllib(
+    url: str,
+    user_agent: str,
+    timeout: float,
+    data: bytes | None = None,
+    headers: dict | None = None,
+) -> tuple[bytes, dict]:
+    # with ``data`` the request is a POST; ``headers`` are added to the usual two
     req = urllib.request.Request(
-        url, headers={"User-Agent": user_agent, "Accept": "application/json"}
+        url,
+        data=data,
+        headers={"User-Agent": user_agent, "Accept": "application/json", **(headers or {})},
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -247,6 +291,7 @@ class Client:
         self.max_wait = max_wait
         self._fetch = _fetch or _fetch_urllib
         self._last = 0.0
+        self._warned_search = False
         self.quota: dict[str, dict] = {}
         if cache is False:
             self.cache = None
@@ -261,12 +306,20 @@ class Client:
             time.sleep(left)
         self._last = time.monotonic()
 
-    def _download(self, url: str) -> bytes:
+    def _download(
+        self, url: str, data: bytes | None = None, extra_headers: dict | None = None
+    ) -> bytes:
         for attempt in range(1, self.retries + 1):
             self._pace()
             try:
-                log.debug("GET %s", url)
-                body, headers = self._fetch(url, self.user_agent, self.timeout)
+                if data is None:
+                    log.debug("GET %s", url)
+                    body, headers = self._fetch(url, self.user_agent, self.timeout)
+                else:
+                    log.debug("POST %s", url)
+                    body, headers = self._fetch(
+                        url, self.user_agent, self.timeout, data, extra_headers
+                    )
                 self._record_quota(headers, url)
                 return body
             except Blocked:
@@ -392,6 +445,87 @@ class Client:
             yield from self.items(day, gazette, edition)
             day += timedelta(days=1)
 
+    def search(
+        self,
+        text: str,
+        start: date | str,
+        end: date | str,
+        gazette: int = 1,
+        category: int | None = None,
+        limit: int | None = None,
+    ) -> list[SearchResult]:
+        """Search by word in a date range, in one request. **Experimental.**
+
+        Uses the word search of the gazette's website, which answers only to
+        requests that state the site's own page as their origin (the ``Referer``
+        header). The package sends that header; the site may stop accepting
+        it, and this method may change or be removed in any version. The
+        supported way to find a term is :meth:`items_range` followed by
+        :func:`filter_items`.
+
+        The results come in the order of the site (relevance, not date) and
+        hold excerpts, not the full text. The site matches loosely (similar
+        words also count), so a result may not hold the exact term: see
+        :class:`SearchResult`.
+
+        Args:
+            text: Word or words to search.
+            start: First date of the range, as in :meth:`items`.
+            end: Last date of the range (inclusive).
+            gazette: Code of the gazette (1 = Official Gazette of the State).
+            category: Code of a category (``id`` in :meth:`categories`), to
+                restrict the search to it.
+            limit: Maximum number of results; ``None`` (default) returns all.
+                Each request brings up to 100.
+        """
+        ep = SPEC["endpoints"]["busca"]
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("text must be a word or words to search")
+        first, last = _as_date(start), _as_date(end)
+        if first > last:
+            raise ValueError("start must not be after end")
+        if limit is not None and limit < 1:
+            raise ValueError("limit must be at least 1")
+        if not self._warned_search:
+            self._warned_search = True
+            log.warning("search() is experimental: it may change or stop working")
+        url = SPEC["base_api"] + ep["caminho"]
+        headers = {"Content-Type": "application/json", "Referer": ep["referer"]}
+        a, b = _encode("data_barras", first, gazette), _encode("data_barras", last, gazette)
+        out: list[SearchResult] = []
+        while True:
+            size = ep["pagina"] if limit is None else min(ep["pagina"], limit - len(out))
+            query = {
+                "first": len(out),
+                "maxResults": size,
+                "palavras": text.strip(),
+                "dataInicial": a,
+                "dataFinal": b,
+                "intervaloAno": f"{a}-{b}",
+                "codigoDiario": str(gazette),
+            }
+            if category is not None:
+                query["codigoCategoria"] = category
+            body = self._download(url, json.dumps(query).encode("utf-8"), headers)
+            try:
+                value = json.loads(body)
+            except json.JSONDecodeError as e:
+                raise UnexpectedFormat(f"busca: the response is not JSON ({url})") from e
+            if (
+                not isinstance(value, dict)
+                or not isinstance(value.get("list"), list)
+                or not isinstance(value.get("rowCount"), int)
+            ):
+                raise UnexpectedFormat("busca: expected an object with list and rowCount")
+            for m in value["list"]:
+                missing = [c for c in ep["campos"] if c not in m]
+                if missing:
+                    raise UnexpectedFormat(f"busca: item without the fields {missing}")
+                out.append(_result(m))
+            done = len(out) >= value["rowCount"] or (limit is not None and len(out) >= limit)
+            if done or not value["list"]:
+                return out
+
     def categories(self, gazette: int = 1) -> list[dict]:
         """Category tree (government bodies): ``id``, ``nome``, ``idPai``, ``nomePai``, ``ativo``."""
         return self._query("categorias", gazette=gazette)
@@ -470,6 +604,18 @@ class Client:
     ) -> Iterator[Item]:
         """Portuguese alias of :meth:`items_range`."""
         return self.items_range(inicio, fim, diario, _edition_from_pt(edicao))
+
+    def buscar(
+        self,
+        texto: str,
+        inicio: date | str,
+        fim: date | str,
+        diario: int = 1,
+        categoria: int | None = None,
+        limite: int | None = None,
+    ) -> list[SearchResult]:
+        """Portuguese alias of :meth:`search`. **Experimental.**"""
+        return self.search(texto, inicio, fim, diario, categoria, limite)
 
     def categorias(self, diario: int = 1) -> list[dict]:
         """Portuguese alias of :meth:`categories`."""
@@ -567,8 +713,26 @@ def _item(m: dict, extra: bool = False) -> Item:
         raise UnexpectedFormat(f"item in an unexpected format: {e!r}") from e
 
 
+def _result(m: dict) -> SearchResult:
+    try:
+        # the site marks what it matched with <span class="highlight">: keep the
+        # distinct words apart and drop the marks from the text
+        text = m["texto"] or ""
+        return SearchResult(
+            codigo=int(m["codigo"]),
+            data=date.fromisoformat(m["dataPublicacao"]),
+            categoria=m["nomeCategoria"],
+            texto=_HIGHLIGHT.sub(r"\1", text),
+            resumo=m.get("resumo") or None,
+            termos=tuple(dict.fromkeys(_HIGHLIGHT.findall(text))),
+        )
+    except (KeyError, TypeError, ValueError) as e:
+        raise UnexpectedFormat(f"search result in an unexpected format: {e!r}") from e
+
+
 # Portuguese aliases of the classes: the same objects under another name.
 Materia = Item
+ResultadoBusca = SearchResult
 ErroDoepe = DoepeError
 ErroHTTP = HTTPError
 Bloqueado = Blocked

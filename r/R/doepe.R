@@ -99,9 +99,12 @@ wait_after <- function(resp) {
 
 # Performs the request with httr2: req_throttle() paces it (options(doepe.interval), 2 s)
 # and req_retry() repeats 5xx and 429 up to 3 times. A 403 is never retried.
-perform <- function(url, params = list()) {
+# With `body` the request is a POST with a JSON body; `headers` are added to it.
+perform <- function(url, params = list(), body = NULL, headers = list()) {
   req <- httr2::request(url)
   if (length(params)) req <- httr2::req_url_query(req, !!!params)
+  if (!is.null(body)) req <- httr2::req_body_json(req, body)
+  if (length(headers)) req <- httr2::req_headers(req, !!!headers)
   req <- httr2::req_user_agent(req, user_agent())
   req <- httr2::req_timeout(req, 60)
   req <- httr2::req_error(req, is_error = function(resp) FALSE)
@@ -375,6 +378,116 @@ doe_filter <- function(items, text = NULL, category = NULL) {
 #' @export
 doe_filtrar <- function(materias, texto = NULL, categoria = NULL) {
   doe_filter(materias, texto, categoria)
+}
+
+#' Search by word in a date range (experimental)
+#'
+#' Searches a word in every edition between two dates, in one request, using
+#' the word search of the gazette's website. That search answers only to
+#' requests that state the site's own page as their origin (the `Referer`
+#' header). The package sends that header; the site may stop accepting it, and
+#' this function may change or be removed in any version. The supported way
+#' to find a term is [doe_items_range()] followed by [doe_filter()].
+#'
+#' The results come in the order of the site (relevance, not date) and hold
+#' excerpts, not the full text. For the full text, query the day with
+#' [doe_items()] and pick the item by `codigo`.
+#'
+#' The site matches loosely: a search for "fidem" also returned items with
+#' "fiduciaria" and "fidedignas". The column `termos` holds the words the site
+#' matched in each item; check it before trusting a result.
+#'
+#' `doe_buscar()` is a Portuguese alias with Portuguese argument names.
+#'
+#' @param text Word or words to search.
+#' @param start,end Dates of the range (inclusive), as in [doe_items()].
+#' @inheritParams doe_items
+#' @param category Code of a category (`id` in [doe_categories()]), to
+#'   restrict the search to it.
+#' @param limit Maximum number of results; `NULL` (default) returns all. Each
+#'   request brings up to 100.
+#' @param texto,inicio,fim,diario,categoria,limite Arguments of the Portuguese
+#'   alias: the same as `text`, `start`, `end`, `gazette`, `category` and
+#'   `limit`.
+#' @return A tibble with one row per item found and the columns `codigo`,
+#'   `data`, `categoria`, `texto` (excerpts where the term was found),
+#'   `resumo` (beginning of the item) and `termos` (a list column with the
+#'   words the site matched, as written in the item).
+#' @examplesIf interactive()
+#' doe_search("condepe", "2026-11-01", "2026-11-30")
+#' @keywords internal
+#' @export
+doe_search <- function(text, start, end, gazette = 1, category = NULL, limit = NULL) {
+  if (!is.character(text) || length(text) != 1 || is.na(text) || !nzchar(trimws(text))) {
+    abort_doepe("doepe_search", "text must be a word or words to search")
+  }
+  first <- as_date(start)
+  last <- as_date(end)
+  if (first > last) abort_doepe("doepe_search", "start must not be after end")
+  if (!is.null(limit) && limit < 1) abort_doepe("doepe_search", "limit must be at least 1")
+  spec <- doe_spec()
+  ep <- spec$endpoints$busca
+  if (!isTRUE(.state$warned_search)) {
+    .state$warned_search <- TRUE
+    inform_doepe("doe_search() is experimental: it may change or stop working", "warning")
+  }
+  url <- paste0(spec$base_api, ep$caminho)
+  a <- encode_param("data_barras", first, gazette)
+  b <- encode_param("data_barras", last, gazette)
+  raw <- list()
+  repeat {
+    size <- if (is.null(limit)) ep$pagina else min(ep$pagina, limit - length(raw))
+    body <- list(
+      first = length(raw),
+      maxResults = size,
+      palavras = trimws(text),
+      dataInicial = a,
+      dataFinal = b,
+      intervaloAno = paste0(a, "-", b),
+      codigoDiario = as.character(gazette)
+    )
+    if (!is.null(category)) body$codigoCategoria <- category
+    resp <- perform(url, body = body, headers = list(Referer = ep$referer))
+    value <- tryCatch(
+      jsonlite::fromJSON(httr2::resp_body_string(resp, encoding = "UTF-8"), simplifyVector = FALSE),
+      error = function(e) abort_doepe("doepe_format", "busca: the response is not JSON")
+    )
+    total <- if (is.list(value)) value$rowCount else NULL
+    if (!is.list(value) || is.null(names(value)) || !is.list(value$list) ||
+        !is.numeric(total) || length(total) != 1) {
+      abort_doepe("doepe_format", "busca: expected an object with list and rowCount")
+    }
+    for (item in value$list) {
+      missing <- setdiff(unlist(ep$campos), names(item))
+      if (length(missing)) {
+        abort_doepe("doepe_format", paste0("busca: item without the fields ", toString(missing)))
+      }
+    }
+    raw <- c(raw, value$list)
+    done <- length(raw) >= total || (!is.null(limit) && length(raw) >= limit)
+    if (done || !length(value$list)) break
+  }
+  text <- field(raw, "texto", NA_character_)
+  text[is.na(text)] <- ""
+  mark <- "<span class=\"highlight\">(.*?)</span>"
+  tibble::tibble(
+    codigo = field(raw, "codigo", NA_integer_),
+    data = as.Date(field(raw, "dataPublicacao", NA_character_)),
+    categoria = field(raw, "nomeCategoria", NA_character_),
+    # the site marks what it matched with <span class="highlight">: drop the marks
+    # from the text and keep the distinct words apart
+    texto = gsub(mark, "\\1", text, perl = TRUE),
+    resumo = field(raw, "resumo", NA_character_),
+    termos = lapply(regmatches(text, gregexpr(mark, text, perl = TRUE)), function(x) {
+      unique(gsub(mark, "\\1", x, perl = TRUE))
+    })
+  )
+}
+
+#' @rdname doe_search
+#' @export
+doe_buscar <- function(texto, inicio, fim, diario = 1, categoria = NULL, limite = NULL) {
+  doe_search(texto, inicio, fim, diario, categoria, limite)
 }
 
 #' Is there an edition on the date?

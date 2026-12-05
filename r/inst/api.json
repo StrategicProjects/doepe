@@ -49,6 +49,17 @@
       "resposta": "lista",
       "campos": ["codigo", "nomeFantasia"],
       "verificado": true
+    },
+    "busca": {
+      "caminho": "/search",
+      "metodo": "POST",
+      "referer": "https://diariooficial.cepe.com.br/diariooficialweb/",
+      "pagina": 100,
+      "resposta": "pagina",
+      "campos": ["codigo", "texto", "nomeCategoria", "dataPublicacao"],
+      "experimental": true,
+      "nota": "Busca por palavra da pagina do site. Corpo JSON: palavras, dataInicial e dataFinal (DD/MM/AAAA), intervaloAno (as duas datas ligadas por traco; sem ele responde 400), codigoDiario (numero como texto), codigoCategoria (opcional), first (deslocamento) e maxResults. Sem o cabecalho Referer do site responde 403 referer_mismatch. Devolve list e rowCount, em ordem de relevancia; texto e um trecho com o termo marcado em span class=highlight. A busca e aproximada: fidem trouxe tambem fiduciaria, fidedignas e FIDELES. Conferido em 2026-12-04; maxResults 200 trouxe 73 resultados de uma vez.",
+      "verificado": true
     }
   },
   "arquivos": {

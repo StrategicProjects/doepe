@@ -17,12 +17,14 @@ from .client import (
     LimiteExcedido,
     Materia,
     RateLimited,
+    ResultadoBusca,
+    SearchResult,
     UnexpectedFormat,
     filter_items,
     filtrar,
 )
 
-__version__ = "0.1.1"
+__version__ = "0.2.0.dev0"
 
 __all__ = [
     "Blocked",
@@ -31,6 +33,7 @@ __all__ = [
     "HTTPError",
     "Item",
     "RateLimited",
+    "SearchResult",
     "UnexpectedFormat",
     "filter_items",
     # Portuguese aliases
@@ -41,5 +44,6 @@ __all__ = [
     "FormatoInesperado",
     "LimiteExcedido",
     "Materia",
+    "ResultadoBusca",
     "filtrar",
 ]

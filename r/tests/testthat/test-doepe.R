@@ -258,3 +258,73 @@ test_that("apelidos em portugues chamam as funcoes em ingles", {
   expect_equal(doe_cota(), doe_quota())
   expect_equal(doe_limpar_cache(), 0L)
 })
+
+test_that("busca experimental monta o corpo, manda o Referer e converte", {
+  local_sem_cache()
+  pedidos <- list()
+  httr2::local_mocked_responses(function(req) {
+    pedidos[[length(pedidos) + 1]] <<- req
+    httr2::response(
+      status_code = 200,
+      headers = list("Content-Type" = "application/json"),
+      body = charToRaw(enc2utf8(amostra("busca.json")))
+    )
+  })
+  r <- doe_search("condepe", "2026-11-01", "30/11/2026")
+  req <- pedidos[[1]]
+  expect_equal(req$url, "https://diariooficial.cepe.com.br/diariooficial/public/search")
+  expect_equal(req$body$data, list(
+    first = 0L, maxResults = 100L, palavras = "condepe",
+    dataInicial = "01/11/2026", dataFinal = "30/11/2026",
+    intervaloAno = "01/11/2026-30/11/2026", codigoDiario = "1"
+  ))
+  expect_equal(req$headers[["Referer"]], "https://diariooficial.cepe.com.br/diariooficialweb/")
+  expect_equal(r$codigo, c(391370L, 390009L, 387656L))
+  expect_equal(r$data[1], as.Date("2026-11-28"))
+  expect_equal(r$categoria[1], "Governo do Estado")
+  expect_match(r$texto[1], "CONDEPE", fixed = TRUE)
+  expect_false(any(grepl("<span", r$texto, fixed = TRUE)))
+  expect_equal(r$termos[[1]], "CONDEPE")
+  expect_named(r, c("codigo", "data", "categoria", "texto", "resumo", "termos"))
+})
+
+test_that("busca pagina ate o total e respeita o limite", {
+  local_sem_cache()
+  itens <- jsonlite::fromJSON(amostra("busca.json"), simplifyVector = FALSE)$list
+  corpos <- list()
+  httr2::local_mocked_responses(function(req) {
+    q <- req$body$data
+    corpos[[length(corpos) + 1]] <<- q
+    idx <- seq_len(min(q$maxResults, 2)) + q$first
+    parte <- itens[idx[idx <= length(itens)]]
+    httr2::response(
+      status_code = 200,
+      headers = list("Content-Type" = "application/json"),
+      body = charToRaw(enc2utf8(as.character(jsonlite::toJSON(
+        list(list = parte, rowCount = length(itens)), auto_unbox = TRUE
+      ))))
+    )
+  })
+  expect_equal(nrow(doe_search("condepe", "2026-11-01", "2026-11-30")), 3)
+  expect_equal(vapply(corpos, function(q) q$first, 0), c(0, 2))
+  corpos <- list()
+  r <- doe_buscar("condepe", "2026-11-01", "2026-11-30", categoria = 7, limite = 1)
+  expect_equal(nrow(r), 1)
+  expect_length(corpos, 1)
+  expect_equal(corpos[[1]]$maxResults, 1)
+  expect_equal(corpos[[1]]$codigoCategoria, 7)
+})
+
+test_that("busca recusa entradas ruins, formato inesperado e bloqueio", {
+  local_sem_cache()
+  f <- falso(list("public/search" = "[]"))
+  httr2::local_mocked_responses(f$mock)
+  expect_error(doe_search("", "2026-11-01", "2026-11-30"), class = "doepe_search")
+  expect_error(doe_search("x", "2026-11-30", "2026-11-01"), class = "doepe_search")
+  expect_error(doe_search("x", "2026-11-01", "2026-11-30", limit = 0), class = "doepe_search")
+  expect_length(f$urls(), 0)
+  expect_error(doe_search("x", "2026-11-01", "2026-11-30"), class = "doepe_format")
+  f <- falso(list("public/search" = 403))
+  httr2::local_mocked_responses(f$mock)
+  expect_error(doe_search("x", "2026-11-01", "2026-11-30"), class = "doepe_blocked")
+})

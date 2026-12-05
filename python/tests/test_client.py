@@ -17,9 +17,11 @@ class Falso:
     def __init__(self, respostas):
         self.respostas = respostas
         self.urls = []
+        self.envios = []
 
-    def __call__(self, url, user_agent, timeout):
+    def __call__(self, url, user_agent, timeout, data=None, headers=None):
         self.urls.append(url)
+        self.envios.append((data, headers))
         for trecho, corpo in self.respostas.items():
             if trecho in url:
                 if isinstance(corpo, Exception):
@@ -240,3 +242,67 @@ def test_apelidos_em_portugues():
     assert doepe.Materia is doepe.Item and doepe.LimiteExcedido is doepe.RateLimited
     assert doepe.Bloqueado is doepe.Blocked and doepe.FormatoInesperado is doepe.UnexpectedFormat
     assert doepe.ErroDoepe is doepe.DoepeError and doepe.ErroHTTP is doepe.HTTPError
+
+
+def test_busca_experimental_monta_corpo_e_converte(caplog):
+    c, falso = cliente({"/public/search": amostra("busca.json")})
+    with caplog.at_level("WARNING", logger="doepe"):
+        rs = c.search("condepe", "2026-11-01", "30/11/2026")
+        c.search("condepe", "2026-11-01", "2026-11-30")
+    assert sum("experimental" in r.message for r in caplog.records) == 1
+    assert falso.urls[0] == "https://diariooficial.cepe.com.br/diariooficial/public/search"
+    corpo, cabecalhos = falso.envios[0]
+    assert json.loads(corpo) == {
+        "first": 0,
+        "maxResults": 100,
+        "palavras": "condepe",
+        "dataInicial": "01/11/2026",
+        "dataFinal": "30/11/2026",
+        "intervaloAno": "01/11/2026-30/11/2026",
+        "codigoDiario": "1",
+    }
+    assert cabecalhos["Referer"] == SPEC["endpoints"]["busca"]["referer"]
+    assert [r.codigo for r in rs] == [391370, 390009, 387656]
+    assert rs[0].data == date(2026, 11, 28) and rs[0].categoria == "Governo do Estado"
+    assert "CONDEPE" in rs[0].texto and "<span" not in rs[0].texto
+    assert rs[0].termos == ("CONDEPE",)
+    assert rs[0].as_dict()["data"] == "2026-11-28" and rs[0].as_dict()["termos"] == ["CONDEPE"]
+
+
+def test_busca_pagina_ate_o_total_e_respeita_limite():
+    itens = json.loads(amostra("busca.json"))["list"]
+
+    class Paginas(Falso):
+        def __call__(self, url, user_agent, timeout, data=None, headers=None):
+            self.urls.append(url)
+            self.envios.append((data, headers))
+            q = json.loads(data)
+            parte = itens[q["first"] : q["first"] + min(q["maxResults"], 2)]
+            return json.dumps({"list": parte, "rowCount": len(itens)}).encode(), {}
+
+    falso = Paginas({})
+    c = doepe.Client(interval=0, cache=False, _fetch=falso)
+    assert [r.codigo for r in c.search("condepe", "2026-11-01", "2026-11-30")] == [
+        m["codigo"] for m in itens
+    ]
+    assert [json.loads(d)["first"] for d, _ in falso.envios] == [0, 2]
+    falso.envios.clear()
+    assert len(c.buscar("condepe", "2026-11-01", "2026-11-30", categoria=7, limite=1)) == 1
+    q = json.loads(falso.envios[0][0])
+    assert q["maxResults"] == 1 and q["codigoCategoria"] == 7 and len(falso.envios) == 1
+
+
+def test_busca_recusa_entradas_ruins_e_formato_inesperado():
+    c, falso = cliente({"/public/search": b"[]"})
+    for ruim in (("", "2026-11-01", "2026-11-30"), ("x", "2026-11-30", "2026-11-01")):
+        with pytest.raises(ValueError):
+            c.search(*ruim)
+    with pytest.raises(ValueError):
+        c.search("x", "2026-11-01", "2026-11-30", limit=0)
+    assert falso.urls == []
+    with pytest.raises(doepe.UnexpectedFormat):
+        c.search("x", "2026-11-01", "2026-11-30")
+    c, falso = cliente({"/public/search": doepe.Blocked(403, "x")})
+    with pytest.raises(doepe.Blocked):
+        c.search("x", "2026-11-01", "2026-11-30")
+    assert len(falso.urls) == 1

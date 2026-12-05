@@ -4,6 +4,8 @@ A referência é gerada a partir do código e está em inglês. Cada nome tem um
 português, listado em [Primeiros passos](uso.md).
 
 ::: doepe.Client
+    options:
+      filters: ["!^_", "!^search$", "!^buscar$"]
 
 ::: doepe.Cliente
     options:
